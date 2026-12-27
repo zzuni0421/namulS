@@ -305,6 +305,7 @@ function App() {
     setResults([]);
     setAiSummary(null);
     setComparison(null);
+    setCredibilityByUrl({});
     setSummaryFeedback("");
     setFollowupMessages([]);
     setFollowupInput("");
