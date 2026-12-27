@@ -25,7 +25,7 @@ export async function onRequestPost({ request, env }) {
     "검색 결과:\n" + clean.map(s => "[" + s.n + "] " + s.title + "\n출처: " + s.source + "\n설명: " + s.snippet).join("\n\n")
   ].join("\n\n");
   try {
-    const result = await env.AI.run("@cf/meta/llama-3.1-8b-instruct", {
+    const result = await env.AI.run("@cf/google/gemma-4-26b-a4b-it", {
       messages: [
         { role: "system", content: "검색 결과에 근거해 답하는 신중한 한국어 리서치 도우미다. 제공된 자료 밖의 사실을 추측하지 않는다." },
         { role: "user", content: prompt }
