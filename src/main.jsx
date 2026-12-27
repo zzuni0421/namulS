@@ -140,6 +140,12 @@ function App() {
   const [aiSummary, setAiSummary] = useState(null);
   const [summaryLoading, setSummaryLoading] = useState(false);
   const [summaryError, setSummaryError] = useState("");
+  const [followupInput, setFollowupInput] = useState("");
+  const [followupMessages, setFollowupMessages] = useState([]);
+  const [followupLoading, setFollowupLoading] = useState(false);
+  const [trending, setTrending] = useState([]);
+  const [trendingLoading, setTrendingLoading] = useState(false);
+  const [trendingError, setTrendingError] = useState("");
 
   useEffect(() => {
     const onKeyDown = event => {
@@ -149,6 +155,19 @@ function App() {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
+
+  useEffect(() => {
+    if (searched) return;
+    let alive = true;
+    setTrendingLoading(true);
+    fetch("/api/trending").then(r => r.json().then(data => ({ok:r.ok,data}))).then(({ok,data}) => {
+      if (!alive) return;
+      if (!ok) throw new Error(data.error || "인기 검색어를 불러오지 못했습니다.");
+      setTrending(data.trends || []);
+    }).catch(err => { if (alive) setTrendingError(err.message); })
+      .finally(() => { if (alive) setTrendingLoading(false); });
+    return () => { alive = false; };
+  }, [searched]);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -236,6 +255,8 @@ function App() {
     setPanel("");
     setResults([]);
     setAiSummary(null);
+    setFollowupMessages([]);
+    setFollowupInput("");
     setSummaryError("");
     setPage(nextPage);
     setHasMore(false);
@@ -370,8 +391,26 @@ function App() {
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || "AI 요약을 생성하지 못했습니다.");
       setAiSummary(data);
+      setFollowupMessages([]);
     } catch (err) { setSummaryError(err.message || "AI 요약 중 문제가 발생했습니다."); }
     finally { setSummaryLoading(false); }
+  }
+
+  async function askFollowup(event) {
+    event.preventDefault();
+    const question = followupInput.trim();
+    if (!question || followupLoading || !aiSummary) return;
+    const next = [...followupMessages, {role:"user",content:question}].slice(-8);
+    setFollowupMessages(next); setFollowupInput(""); setFollowupLoading(true); setSummaryError("");
+    try {
+      const response = await fetch("/api/summary", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:"followup",query,question,answer:aiSummary.answer,messages:next,sources:aiSummary.sources||[]})});
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "후속 답변을 생성하지 못했습니다.");
+      setFollowupMessages(current => [...current,{role:"assistant",content:data.answer}].slice(-8));
+    } catch (err) {
+      setFollowupMessages(current => current.filter((item,index) => !(item.role==="user" && index===current.length-1)));
+      setFollowupInput(question); setSummaryError(err.message || "후속 질문 중 문제가 발생했습니다.");
+    } finally { setFollowupLoading(false); }
   }
 
   async function copyResultLink(item) {
@@ -456,6 +495,12 @@ function App() {
             </div>
           )}
           {!searched && (
+            <section className="trending-panel">
+              <div className="trending-heading"><div><strong>실시간 인기 검색어</strong><span>Google Trends 대한민국 급상승 검색어</span></div><button onClick={() => {setTrendingLoading(true);fetch("/api/trending?refresh=1").then(r=>r.json()).then(d=>setTrending(d.trends||[])).catch(()=>setTrendingError("인기 검색어를 불러오지 못했습니다.")).finally(()=>setTrendingLoading(false));}} disabled={trendingLoading} aria-label="새로고침"><Clock3 size={14}/></button></div>
+              {trendingLoading ? <p className="trending-state">인기 검색어를 불러오는 중...</p> : trending.length ? <div className="trending-list">{trending.slice(0,10).map((item,index)=><button key={item.query} onClick={()=>search(item.query,"web")}><span className={index<3?"trending-rank top-rank":"trending-rank"}>{index+1}</span><strong>{item.query}</strong>{item.traffic && <small>{item.traffic}</small>}</button>)}</div> : <p className="trending-state">{trendingError || "현재 인기 검색어가 없습니다."}</p>}
+            </section>
+          )}
+          {!searched && (
             <div className="search-hints">
               <span>추천 검색</span>
               {["인공지능", "우주 탐사", "디자인 트렌드"].map(term => (
@@ -490,7 +535,7 @@ function App() {
             {relatedTerms.length>0 && <div className="related-searches"><span><Sparkles size={14}/> 연관 검색어</span>{relatedTerms.map(w=><button key={w} onClick={()=>search(query+" "+w,activeTab)}>{w}<ArrowUpRight size={12}/></button>)}</div>}
           </div>}
           {summaryError && <div className="summary-error">{summaryError}</div>}
-          {aiSummary && <section className="ai-summary-card"><div className="ai-summary-heading"><span><Sparkles size={17}/> namulS AI 요약</span><button onClick={()=>setAiSummary(null)} aria-label="요약 닫기"><X size={16}/></button></div><div className="ai-summary-text"><MarkdownAnswer content={aiSummary.answer} /></div><div className="ai-summary-sources"><strong>참고한 검색 결과</strong>{aiSummary.sources.map(source=><a key={source.number} href={source.url} target="_blank" rel="noreferrer"><span>[{source.number}]</span> {source.title}<ExternalLink size={12}/></a>)}</div><p className="ai-summary-note">검색 결과의 제목과 설명을 바탕으로 생성한 요약입니다. 원문 전체를 검토한 답변이 아니므로 중요한 정보는 출처에서 확인하세요.</p></section>}
+          {aiSummary && <section className="ai-summary-card"><div className="ai-summary-heading"><span><Sparkles size={17}/> namulS AI 요약</span><button onClick={()=>setAiSummary(null)} aria-label="요약 닫기"><X size={16}/></button></div><div className="ai-summary-text"><MarkdownAnswer content={aiSummary.answer} /></div>{followupMessages.length>0 && <div className="followup-thread">{followupMessages.map((message,index)=><div className={message.role==="user"?"followup-message user-message":"followup-message ai-message"} key={index}><span>{message.role==="user"?"나":"namulS AI"}</span><MarkdownAnswer content={message.content}/></div>)}</div>}<form className="followup-form" onSubmit={askFollowup}><input value={followupInput} onChange={e=>setFollowupInput(e.target.value)} placeholder="이 답변에 대해 더 질문해 보세요" maxLength={500}/><button type="submit" disabled={!followupInput.trim()||followupLoading}>{followupLoading?"답변 중...":"질문하기"} <ArrowRight size={14}/></button></form><div className="ai-summary-sources"><strong>참고한 검색 결과</strong>{aiSummary.sources.map(source=><a key={source.number} href={source.url} target="_blank" rel="noreferrer"><span>[{source.number}]</span> {source.title}<ExternalLink size={12}/></a>)}</div><p className="ai-summary-note">검색 결과의 제목과 설명을 바탕으로 생성한 요약입니다. 원문 전체를 검토한 답변이 아니므로 중요한 정보는 출처에서 확인하세요.</p></section>}
           {loading && <div className="loading-state"><span className="loader" /><p>더 나은 결과를 찾고 있어요.</p></div>}
           {!loading && error && <div className="empty-state"><div className="empty-icon"><Search size={22} /></div><h3>결과를 찾지 못했어요</h3><p>{error}</p></div>}
 
