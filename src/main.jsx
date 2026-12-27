@@ -116,7 +116,7 @@ function App() {
   }
   function uniqueResults(items) { const seen=new Set(); return items.filter(x=>{const k=String(x.url||x.title||x.id).toLowerCase().replace(/^https?:\/\//,"").replace(/www\./,"").replace(/\/$/,"");if(seen.has(k))return false;seen.add(k);return true;}); }
   const relatedTerms=useMemo(()=>{const base=new Set(words(query)),counts=new Map();results.slice(0,24).forEach(x=>words(x.title+" "+(x.description||"").slice(0,100)).forEach(w=>{if(!base.has(w))counts.set(w,(counts.get(w)||0)+1)}));return [...counts].sort((a,b)=>b[1]-a[1]).slice(0,7).map(([w])=>w)},[results,query]);
-  const visibleResults=useMemo(()=>{let list=hideDuplicates?uniqueResults(results):[...results];if(activeTab==="all"&&sourceFilter!=="all")list=list.filter(x=>x.kind===sourceFilter);return list.sort((a,b)=>sortMode==="latest"?new Date(b.date||b.publishedAt||0).getTime()-new Date(a.date||a.publishedAt||0).getTime():(b.score||0)-(a.score||0))},[results,activeTab,sourceFilter,sortMode,hideDuplicates]);
+  const visibleResults=useMemo(()=>{let list=hideDuplicates?uniqueResults(results):[...results];if(activeTab==="all"&&sourceFilter!=="all")list=list.filter(x=>x.kind===sourceFilter);return sortMode==="latest"?list.sort((a,b)=>new Date(b.date||b.publishedAt||0).getTime()-new Date(a.date||a.publishedAt||0).getTime()):activeTab==="all"?list:list.sort((a,b)=>(b.score||0)-(a.score||0))},[results,activeTab,sourceFilter,sortMode,hideDuplicates]);
 
   async function search(nextQuery = query, nextTab = activeTab, nextPage = 0) {
     const term = nextQuery.trim();
