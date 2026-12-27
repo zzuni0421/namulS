@@ -76,7 +76,7 @@ export async function onRequestGet({ request }) {
       }
     }
 
-    const payload = { results: results.slice(0, 20), page, hasMore: results.length >= 20 };
+    const payload = { results: results.slice(0, 20), page, hasMore: results.length >= 10 };
     const response = Response.json(payload, {
       headers: { "Cache-Control": "public, max-age=0, s-maxage=600" }
     });
