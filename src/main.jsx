@@ -64,7 +64,7 @@ function App() {
 
   const suggestions = useMemo(() => history.slice(0, 5), [history]);
 
-  async function search(nextQuery = query, nextTab = activeTab) {
+  async function search(nextQuery = query, nextTab = activeTab, nextPage = 0) {
     const term = nextQuery.trim();
     if (!term) return;
     setQuery(term);
@@ -74,7 +74,7 @@ function App() {
     setError("");
     setPanel("");
     setResults([]);
-    setPage(0);
+    setPage(nextPage);
     setHasMore(false);
     setHistory(current => [term, ...current.filter(item => item.toLowerCase() !== term.toLowerCase())].slice(0, 20));
 
@@ -124,7 +124,7 @@ function App() {
           };
         }).filter(item => item.image);
       } else if (nextTab === "web") {
-        const response = await fetch("/api/search?q=" + encodeURIComponent(term) + "&page=" + page + "&safe=" + (safeSearch ? "on" : "off"));
+        const response = await fetch("/api/search?q=" + encodeURIComponent(term) + "&page=" + nextPage + "&safe=" + (safeSearch ? "on" : "off"));
         const json = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(json.error || "웹 검색 서버에 연결하지 못했습니다.");
         data = json.results || [];
@@ -292,7 +292,7 @@ function App() {
           {!loading && results.length > 0 && activeTab === "images" && (
             <div className="image-grid">
               {results.map(item => <article className="image-card" key={item.id}>
-                <a href={item.url} target="_blank" rel="noreferrer" className="image-link">
+                <a href={item.url} target={openNewTab ? "_blank" : "_self"} rel="noreferrer" className="image-link">
                   <img src={item.image} alt={item.title} loading="lazy" />
                 </a>
                 <div className="image-card-footer"><span title={item.title}>{item.title}</span><button className={isSaved(item) ? "save-button saved" : "save-button"} onClick={() => toggleSaved(item)} aria-label="즐겨찾기"><Bookmark size={16} fill={isSaved(item) ? "currentColor" : "none"} /></button></div>
@@ -322,9 +322,9 @@ function App() {
           )}
           {activeTab === "web" && !loading && results.length > 0 && (
             <div className="pagination">
-              <button disabled={page <= 0 || loading} onClick={() => { setPage(value => Math.max(0, value - 1)); search(query, "web"); }}>이전</button>
+              <button disabled={page <= 0 || loading} onClick={() => search(query, "web", Math.max(0, page - 1))}>이전</button>
               <span>{page + 1} 페이지</span>
-              <button disabled={!hasMore || loading} onClick={() => { setPage(value => value + 1); search(query, "web"); }}>다음</button>
+              <button disabled={!hasMore || loading} onClick={() => search(query, "web", page + 1)}>다음</button>
             </div>
           )}
           <div className="source-note">검색 결과는 공개 데이터 소스에서 제공됩니다. 결과의 원문과 정확성은 각 제공 사이트에서 확인해 주세요.</div>
