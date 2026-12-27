@@ -2,13 +2,14 @@ import React, { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   ArrowDownLeft, ArrowRight, Bookmark, Clock3, Command, ExternalLink,
-  Globe2, Image as ImageIcon, MapPin, Menu, Moon, Newspaper, Search, Settings, Sun, Trash2, X, Youtube
+  Globe2, Image as ImageIcon, MapPin, Menu, Moon, Newspaper, Search, Settings, Sun, Trash2, X, Youtube, Layers, SlidersHorizontal, Sparkles, ArrowUpRight
 } from "lucide-react";
 import brandMark from "./assets/namuls-mark.svg";
 import glassOrbit from "./assets/glass-orbit.svg";
 import "./styles.css";
 
 const TABS = [
+  { id: "all", label: "통합", icon: Layers },
   { id: "web", label: "웹", icon: Globe2 },
   { id: "images", label: "이미지", icon: ImageIcon },
   { id: "news", label: "뉴스", icon: Newspaper },
@@ -48,6 +49,10 @@ function App() {
   const [hasMore, setHasMore] = useState(false);
   const [safeSearch, setSafeSearch] = useState(() => localStorage.getItem("namuls-safe-search") !== "false");
   const [openNewTab, setOpenNewTab] = useState(() => localStorage.getItem("namuls-new-tab") !== "false");
+  const [sortMode, setSortMode] = useState("relevance");
+  const [sourceFilter, setSourceFilter] = useState("all");
+  const [compactView, setCompactView] = useState(false);
+  const [hideDuplicates, setHideDuplicates] = useState(true);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -63,6 +68,11 @@ function App() {
   }, [saved]);
 
   const suggestions = useMemo(() => history.slice(0, 5), [history]);
+  function words(value = "") { return (String(value).toLowerCase().match(/[가-힣]{2,}|[a-z0-9]{2,}/g)||[]).filter(w=>!["그리고","하지만","대한","관련","정보","검색","소개","에서","으로","하는","있다","위한","the","and","for"].includes(w)); }
+  function scoreResult(item, term) { const tokens=[...new Set(words(term))], title=String(item.title||"").toLowerCase(), desc=String(item.description||"").toLowerCase(); return tokens.reduce((s,w)=>s+(title.includes(w)?8:0)+(desc.includes(w)?3:0),title.includes(term.toLowerCase())?10:0); }
+  function uniqueResults(items) { const seen=new Set(); return items.filter(x=>{const k=String(x.url||x.title||x.id).toLowerCase().replace(/^https?:\/\//,"").replace(/www\./,"").replace(/\/$/,"");if(seen.has(k))return false;seen.add(k);return true;}); }
+  const relatedTerms=useMemo(()=>{const base=new Set(words(query)),counts=new Map();results.slice(0,24).forEach(x=>words(x.title+" "+(x.description||"").slice(0,100)).forEach(w=>{if(!base.has(w))counts.set(w,(counts.get(w)||0)+1)}));return [...counts].sort((a,b)=>b[1]-a[1]).slice(0,7).map(([w])=>w)},[results,query]);
+  const visibleResults=useMemo(()=>{let list=hideDuplicates?uniqueResults(results):[...results];if(activeTab==="all"&&sourceFilter!=="all")list=list.filter(x=>x.kind===sourceFilter);return list.sort((a,b)=>sortMode==="latest"?new Date(b.date||b.publishedAt||0).getTime()-new Date(a.date||a.publishedAt||0).getTime():(b.score||0)-(a.score||0))},[results,activeTab,sourceFilter,sortMode,hideDuplicates]);
 
   async function search(nextQuery = query, nextTab = activeTab, nextPage = 0) {
     const term = nextQuery.trim();
@@ -80,7 +90,16 @@ function App() {
 
     try {
       let data = [];
-      if (nextTab === "news") {
+      if (nextTab === "all") {
+        const tasks=await Promise.allSettled([
+          fetch("/api/search?q="+encodeURIComponent(term)+"&safe="+(safeSearch?"on":"off")).then(r=>r.json()).then(j=>(j.results||[]).map(x=>({...x,kind:"web"}))),
+          fetch("/api/news?q="+encodeURIComponent(term)).then(r=>r.json()).then(j=>(j.articles||[]).map((x,i)=>({id:x.url||"n"+i,title:x.title||"제목 없음",description:x.description||x.domain||"",url:x.url,image:x.socialimage||"",source:x.domain||"뉴스",date:x.seendate||"",kind:"news"}))),
+          fetch("/api/videos?q="+encodeURIComponent(term)).then(r=>r.json()).then(j=>(j.videos||[]).map(x=>({...x,kind:"videos"}))),
+          fetch("https://ko.wikipedia.org/w/api.php?"+new URLSearchParams({action:"query",list:"search",srsearch:term,srlimit:"10",format:"json",origin:"*"})).then(r=>r.json()).then(j=>(j.query?.search||[]).map(x=>({id:"w"+x.pageid,title:x.title,description:x.snippet?.replace(/<[^>]*>/g,"")||"",url:"https://ko.wikipedia.org/wiki/"+encodeURIComponent(x.title.replace(/ /g,"_")),source:"한국어 위키백과",kind:"wiki"})))
+        ]);
+        data=tasks.flatMap(t=>t.status==="fulfilled"?t.value:[]);
+        if(!data.length)throw new Error("통합 검색 결과를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.");
+      } else if (nextTab === "news") {
         const response = await fetch("/api/news?q=" + encodeURIComponent(term));
         const json = await response.json().catch(() => ({}));
         if (!response.ok) {
@@ -170,7 +189,9 @@ function App() {
           source: "한국어 위키백과"
         }));
       }
-      setResults(data);
+      const ranked=data.map(item=>({...item,score:scoreResult(item,term)}));
+      setResults(nextTab==="all"?uniqueResults(ranked).sort((a,b)=>b.score-a.score):ranked);
+      setSourceFilter("all");
       if (!data.length) setError("검색 결과가 없습니다. 다른 검색어로 다시 시도해 보세요.");
     } catch (err) {
       setError(err.message || "검색 중 문제가 발생했습니다.");
@@ -278,15 +299,20 @@ function App() {
                 </button>;
               })}
             </div>
-            <span className="result-label">{loading ? "검색 중" : results.length ? `${results.length}개의 결과` : "검색 결과"}</span>
+            <span className="result-label">{loading ? "검색 중" : results.length ? `${visibleResults.length}개의 결과` : "검색 결과"}</span>
           </div>
 
+          {!loading && results.length>0 && <div className="discovery-tools">
+            <div className="tool-row"><label><SlidersHorizontal size={14}/> 정렬 <select value={sortMode} onChange={e=>setSortMode(e.target.value)}><option value="relevance">관련도순</option><option value="latest">최신순</option></select></label><label className="toggle-tool"><input type="checkbox" checked={hideDuplicates} onChange={e=>setHideDuplicates(e.target.checked)}/> 중복 숨기기</label><label className="toggle-tool"><input type="checkbox" checked={compactView} onChange={e=>setCompactView(e.target.checked)}/> 간결하게</label></div>
+            {activeTab==="all" && <div className="source-filters">{[["all","전체"],["web","웹"],["news","뉴스"],["videos","동영상"],["wiki","백과사전"]].map(([id,label])=><button key={id} className={sourceFilter===id?"selected":""} onClick={()=>setSourceFilter(id)}>{label}</button>)}</div>}
+            {relatedTerms.length>0 && <div className="related-searches"><span><Sparkles size={14}/> 연관 검색어</span>{relatedTerms.map(w=><button key={w} onClick={()=>search(query+" "+w,activeTab)}>{w}<ArrowUpRight size={12}/></button>)}</div>}
+          </div>}
           {loading && <div className="loading-state"><span className="loader" /><p>더 나은 결과를 찾고 있어요.</p></div>}
           {!loading && error && <div className="empty-state"><div className="empty-icon"><Search size={22} /></div><h3>결과를 찾지 못했어요</h3><p>{error}</p></div>}
 
-          {!loading && results.length > 0 && activeTab === "images" && (
+          {!loading && visibleResults.length > 0 && activeTab === "images" && (
             <div className="image-grid">
-              {results.map(item => <article className="image-card" key={item.id}>
+              {visibleResults.map(item => <article className="image-card" key={item.id}>
                 <a href={item.url} target={openNewTab ? "_blank" : "_self"} rel="noreferrer" className="image-link">
                   <img src={item.image} alt={item.title} loading="lazy" />
                 </a>
@@ -295,12 +321,12 @@ function App() {
             </div>
           )}
 
-          {!loading && results.length > 0 && activeTab !== "images" && (
-            <div className="result-list">
-              {results.map(item => <article className="result-card" key={item.id}>
+          {!loading && visibleResults.length > 0 && activeTab !== "images" && (
+            <div className={compactView ? "result-list compact-results" : "result-list"}>
+              {visibleResults.map(item => <article className="result-card" key={item.id}>
                 {item.image && <a className="result-thumb" href={item.url} target={openNewTab ? "_blank" : "_self"} rel="noreferrer"><img src={item.image} alt="" loading="lazy" /></a>}
                 <div className="result-copy">
-                  <div className="result-source">{item.source}</div>
+                  <div className="result-source">{activeTab==="all"?({web:"웹",news:"뉴스",videos:"동영상",wiki:"백과사전"}[item.kind]||item.source):item.source}{activeTab==="all"&&<span className="relevance-score">관련도 {item.score}</span>}</div>
                   <a className="result-title" href={item.url} target={openNewTab ? "_blank" : "_self"} rel="noreferrer">{item.title}<ExternalLink size={14} /></a>
                   <p>{item.description}</p>
                   <span className="result-url">{item.url}</span>
@@ -322,7 +348,7 @@ function App() {
               <button disabled={!hasMore || loading} onClick={() => search(query, "web", page + 1)}>다음</button>
             </div>
           )}
-          <div className="source-note">검색 결과는 공개 데이터 소스에서 제공됩니다. 결과의 원문과 정확성은 각 제공 사이트에서 확인해 주세요.</div>
+          <div className="source-note">관련도 점수는 검색어와 제목·설명 간 일치도를 계산한 참고 지표입니다. 원문과 정확성은 제공 사이트에서 확인해 주세요.</div>
         </section>
       )}
 
