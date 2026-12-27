@@ -353,3 +353,7 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 /* Date filtering and AI feedback */
 .ai-feedback{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:12px 0;border-top:1px solid var(--line);color:var(--muted);font-size:10px}.ai-feedback span{margin-right:4px}.ai-feedback button{padding:7px 10px;border:1px solid var(--line);border-radius:9px;color:var(--muted);background:var(--glass);font-size:10px;cursor:pointer}.ai-feedback button:hover,.ai-feedback button.selected{color:var(--blue-dark);border-color:rgba(99,135,232,.45);background:rgba(99,135,232,.1)}.ai-feedback button:disabled{cursor:default;opacity:.75}
 @media(max-width:600px){.ai-feedback{align-items:flex-start}.ai-feedback span{width:100%}}
+
+
+/* Search autocomplete polish */
+.suggestion-label{padding:7px 11px 5px;color:var(--muted);font-size:10px;letter-spacing:.01em}.suggestion-popover button.active-suggestion{background:var(--glass);color:var(--text)}.suggestion-popover button:focus-visible{outline:2px solid var(--blue-dark);outline-offset:-2px}
