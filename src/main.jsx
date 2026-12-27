@@ -148,6 +148,8 @@ function App() {
   const [summaryFeedback, setSummaryFeedback] = useState("");
   const [comparison, setComparison] = useState(null);
   const [comparisonLoading, setComparisonLoading] = useState(false);
+  const [credibilityByUrl, setCredibilityByUrl] = useState({});
+  const [credibilityLoading, setCredibilityLoading] = useState("");
   const [trending, setTrending] = useState([]);
   const [trendingLoading, setTrendingLoading] = useState(false);
   const [trendingError, setTrendingError] = useState("");
@@ -461,6 +463,20 @@ function App() {
     finally { setComparisonLoading(false); }
   }
 
+  async function analyzeSource(item) {
+    const key=String(item.url||item.id||"");
+    if (!key || credibilityLoading) return;
+    setCredibilityLoading(key);
+    setSummaryError("");
+    try {
+      const response=await fetch("/api/summary",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:"credibility",query,sources:[{title:item.title,description:item.description,url:item.url,source:item.source||item.kind||"웹"}]})});
+      const data=await response.json().catch(()=>({}));
+      if(!response.ok) throw new Error(data.error||"출처 분석을 완료하지 못했습니다.");
+      setCredibilityByUrl(current=>({...current,[key]:data.answer||"분석 결과가 비어 있습니다."}));
+    } catch(err) { setSummaryError(err.message||"출처 분석 중 문제가 발생했습니다."); }
+    finally { setCredibilityLoading(""); }
+  }
+
   async function copyAiAnswer() {
     if (!aiSummary?.answer) return;
     try {
@@ -649,7 +665,9 @@ function App() {
                   <p>{item.description}</p>
                   <span className="result-url">{item.url}</span>
                   <div className="result-actions"><button className="preview-toggle" onClick={()=>setPreviewId(previewId===item.id?"":item.id)}><Eye size={13}/>{previewId===item.id?"미리보기 닫기":"내용 미리보기"}</button>
-                  <button className="preview-toggle" onClick={()=>copyResultLink(item)}>{copiedId===String(item.id)?<Check size={13}/>:<Copy size={13} />}{copiedId===String(item.id)?"복사됨":"링크 복사"}</button></div>
+                  <button className="preview-toggle" onClick={()=>copyResultLink(item)}>{copiedId===String(item.id)?<Check size={13}/>:<Copy size={13} />}{copiedId===String(item.id)?"복사됨":"링크 복사"}</button>
+                  <button className="preview-toggle source-analysis-button" onClick={()=>analyzeSource(item)} disabled={credibilityLoading===String(item.url||item.id)}><Sparkles size={13}/>{credibilityLoading===String(item.url||item.id)?"분석 중…":credibilityByUrl[String(item.url||item.id)]?"다시 분석":"출처 분석"}</button></div>
+                  {credibilityByUrl[String(item.url||item.id)] && <div className="source-analysis-panel"><strong><Sparkles size={13}/> AI 출처 점검</strong><MarkdownAnswer content={credibilityByUrl[String(item.url||item.id)]}/><p className="source-analysis-disclaimer">검색 결과의 제목·설명·도메인만을 바탕으로 한 참고 분석입니다. 실제 운영 주체와 원문, 최신 정보는 직접 확인하세요.</p></div>}
                   {previewId===item.id && <div className="result-preview"><strong>{item.title}</strong><p>{item.description || "제공된 요약이 없습니다. 원문 사이트에서 확인해 주세요."}</p><a href={item.url} target="_blank" rel="noreferrer">원문 열기 <ExternalLink size={12}/></a></div>}
                 </div>
                 <button className={isSaved(item) ? "save-button saved" : "save-button"} onClick={() => toggleSaved(item)} aria-label="즐겨찾기"><Bookmark size={17} fill={isSaved(item) ? "currentColor" : "none"} /></button>
