@@ -348,3 +348,8 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 .followup-suggestions>span{color:var(--muted);font-size:10px;margin-right:3px}
 .followup-suggestions button{padding:6px 9px;border:1px solid var(--line);border-radius:999px;color:var(--muted);background:var(--glass);font-size:10px;cursor:pointer}
 .followup-suggestions button:hover{color:var(--blue-dark);border-color:var(--blue-dark)}
+
+
+/* Date filtering and AI feedback */
+.ai-feedback{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:12px 0;border-top:1px solid var(--line);color:var(--muted);font-size:10px}.ai-feedback span{margin-right:4px}.ai-feedback button{padding:7px 10px;border:1px solid var(--line);border-radius:9px;color:var(--muted);background:var(--glass);font-size:10px;cursor:pointer}.ai-feedback button:hover,.ai-feedback button.selected{color:var(--blue-dark);border-color:rgba(99,135,232,.45);background:rgba(99,135,232,.1)}.ai-feedback button:disabled{cursor:default;opacity:.75}
+@media(max-width:600px){.ai-feedback{align-items:flex-start}.ai-feedback span{width:100%}}
