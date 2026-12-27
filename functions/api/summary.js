@@ -31,15 +31,17 @@ export async function onRequestPost({ request, env }) {
         { role: "user", content: prompt }
       ],
       max_tokens: 900,
-      temperature: 0.2
+      temperature: 0.2,
+      chat_template_kwargs: { enable_thinking: false }
     });
-    const answer = String(result?.response || result?.result?.response || "").trim();
+    const answer = String(result?.response || result?.result?.response || result?.choices?.[0]?.message?.content || result?.result?.choices?.[0]?.message?.content || "").trim();
     if (!answer) return fail("AI가 요약 결과를 반환하지 않았습니다. 다시 시도해 주세요.", "EMPTY_AI_RESPONSE", 502);
     return Response.json({
       answer,
       sources: clean.map(s => ({ number: s.n, title: s.title, url: s.url, source: s.source }))
     }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
-    return fail("AI 요약을 생성하지 못했습니다. Workers AI 설정과 사용 가능 여부를 확인해 주세요.", "AI_SUMMARY_FAILED", 502);
+    const detail = String(error?.message || error || "Unknown AI error").slice(0, 500);
+    return Response.json({ error: "AI 요약 실행 실패: " + detail, code: "AI_SUMMARY_FAILED" }, { status: 502 });
   }
 }
