@@ -56,7 +56,7 @@ export async function onRequestGet({ request }) {
     if (!html || !html.includes("result")) return fail("웹 검색 결과를 읽지 못했습니다.", "INVALID_SEARCH_RESPONSE", 502);
 
     const results = [];
-    const blocks = html.match(/<div[^>]*class=["'][^"']*result[^"']*["'][^>]*>[\s\S]*?(?=<div[^>]*class=["'][^"']*result[^"']*["']|<\/body>)/gi) || [];
+    const blocks = html.match(/<div[^>]*class=["'][^"']*\bresult\b[^"']*["'][^>]*>[\s\S]*?(?=<div[^>]*class=["'][^"']*\bresult\b[^"']*["']|<\/body>)/gi) || [];
     for (const block of blocks) {
       const linkMatch = block.match(/<a[^>]*class=["'][^"']*result__a[^"']*["'][^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/i)
         || block.match(/<a[^>]*href=["']([^"']+)["'][^>]*class=["'][^"']*result__a[^"']*["'][^>]*>([\s\S]*?)<\/a>/i);
