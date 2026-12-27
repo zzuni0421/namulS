@@ -412,7 +412,7 @@ function App() {
                   <p>{item.description}</p>
                   <span className="result-url">{item.url}</span>
                   <div className="result-actions"><button className="preview-toggle" onClick={()=>setPreviewId(previewId===item.id?"":item.id)}><Eye size={13}/>{previewId===item.id?"미리보기 닫기":"내용 미리보기"}</button>
-                  <button className="preview-toggle" onClick={()=>copyResultLink(item)}>{copiedId===String(item.id)?<Check size={13}/>:<Copy size={13}/ >}{copiedId===String(item.id)?"복사됨":"링크 복사"}</button></div>
+                  <button className="preview-toggle" onClick={()=>copyResultLink(item)}>{copiedId===String(item.id)?<Check size={13}/>:<Copy size={13} />}{copiedId===String(item.id)?"복사됨":"링크 복사"}</button></div>
                   {previewId===item.id && <div className="result-preview"><strong>{item.title}</strong><p>{item.description || "제공된 요약이 없습니다. 원문 사이트에서 확인해 주세요."}</p><a href={item.url} target="_blank" rel="noreferrer">원문 열기 <ExternalLink size={12}/></a></div>}
                 </div>
                 <button className={isSaved(item) ? "save-button saved" : "save-button"} onClick={() => toggleSaved(item)} aria-label="즐겨찾기"><Bookmark size={17} fill={isSaved(item) ? "currentColor" : "none"} /></button>
