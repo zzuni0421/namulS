@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 820" fill="none">
+  <defs>
+    <linearGradient id="a" x1="210" y1="60" x2="1010" y2="740" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#C7D9FF" stop-opacity=".72"/>
+      <stop offset=".5" stop-color="#E8DFFF" stop-opacity=".48"/>
+      <stop offset="1" stop-color="#BFE9F2" stop-opacity=".56"/>
+    </linearGradient>
+    <linearGradient id="b" x1="330" y1="100" x2="900" y2="700" gradientUnits="userSpaceOnUse">
+      <stop stop-color="white" stop-opacity=".9"/>
+      <stop offset="1" stop-color="#C9D8F7" stop-opacity=".08"/>
+    </linearGradient>
+    <filter id="blur" x="-100" y="-100" width="1400" height="1020" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse">
+      <feGaussianBlur stdDeviation="35"/>
+    </filter>
+  </defs>
+  <g filter="url(#blur)" opacity=".7">
+    <ellipse cx="330" cy="240" rx="240" ry="180" fill="#D6E5FF"/>
+    <ellipse cx="860" cy="560" rx="250" ry="190" fill="#D9D3FF"/>
+    <ellipse cx="720" cy="170" rx="180" ry="120" fill="#D2F0F5"/>
+  </g>
+  <circle cx="610" cy="410" r="275" fill="url(#a)" fill-opacity=".24" stroke="url(#b)" stroke-width="2"/>
+  <circle cx="610" cy="410" r="222" stroke="white" stroke-opacity=".5" stroke-width="1.5"/>
+  <ellipse cx="610" cy="410" rx="275" ry="106" transform="rotate(-28 610 410)" stroke="white" stroke-opacity=".48" stroke-width="2"/>
+  <ellipse cx="610" cy="410" rx="106" ry="275" transform="rotate(28 610 410)" stroke="white" stroke-opacity=".34" stroke-width="2"/>
+  <circle cx="840" cy="255" r="15" fill="white" fill-opacity=".85"/>
+  <circle cx="370" cy="555" r="10" fill="white" fill-opacity=".8"/>
+</svg>
