@@ -242,3 +242,26 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
   .suggestion-popover { top: calc(100% - 28px); }
   .map-preview iframe { height: 250px; }
 }
+
+
+/* Unified discovery tools */
+.discovery-tools { margin: -5px 0 22px; padding: 15px 17px; border: 1px solid var(--line); border-radius: 17px; background: var(--glass); backdrop-filter: blur(18px); }
+.tool-row { display:flex; align-items:center; flex-wrap:wrap; gap:14px 20px; color:var(--muted); font-size:11px; }
+.tool-row label { display:inline-flex; align-items:center; gap:7px; }
+.tool-row select { border:1px solid var(--line); border-radius:8px; padding:6px 9px; color:var(--text); background:var(--glass-strong); font:inherit; }
+.toggle-tool input { accent-color:var(--blue); }
+.source-filters,.related-searches { display:flex; align-items:center; flex-wrap:wrap; gap:7px; margin-top:13px; }
+.source-filters button,.related-searches button { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--line); border-radius:999px; padding:7px 11px; color:var(--muted); background:var(--glass-strong); font-size:10px; cursor:pointer; transition:.18s ease; }
+.source-filters button.selected,.source-filters button:hover,.related-searches button:hover { color:var(--blue-dark); border-color:rgba(99,135,232,.4); background:rgba(99,135,232,.09); }
+.related-searches > span { display:inline-flex; align-items:center; gap:6px; color:var(--blue-dark); font-size:10px; font-weight:700; margin-right:3px; }
+.relevance-score { display:inline-block; margin-left:9px; padding:3px 7px; border-radius:999px; color:var(--blue-dark); background:rgba(99,135,232,.1); font-size:9px; letter-spacing:0; }
+.compact-results { gap:5px; }
+.compact-results .result-card { padding:12px 15px; border-radius:13px; }
+.compact-results .result-copy p,.compact-results .result-url { display:none; }
+.compact-results .result-thumb { width:58px; height:52px; }
+@media (max-width:760px) {
+ .discovery-tools { padding:12px; margin-bottom:16px; }
+ .tool-row { gap:10px 13px; }
+ .related-searches { gap:6px; }
+ .source-filters button,.related-searches button { padding:7px 9px; }
+}
