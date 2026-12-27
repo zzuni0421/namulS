@@ -1,18 +1,18 @@
 function decodeXml(value = "") {
-  return value.replace(/<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>/g, "$1")
+  return value.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
     .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"').replace(/&apos;/g, "'")
-    .replace(/&#(\\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
-    .replace(/&#x([\\da-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16))).trim();
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([\da-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16))).trim();
 }
 
 function readTag(xml, tag) {
   const match = xml.match(new RegExp("<" + tag + "(?:\\s[^>]*)?>([\\s\\S]*?)</" + tag + ">", "i"));
-  return match ? decodeXml(match[1]).replace(/<[^>]*>/g, " ").replace(/\\s+/g, " ").trim() : "";
+  return match ? decodeXml(match[1]).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim() : "";
 }
 
 function extractItems(xml) {
-  return [...xml.matchAll(/<item(?:\\s[^>]*)?>([\\s\\S]*?)<\\/item>/gi)].map(match => match[1]);
+  return [...xml.matchAll(/<item(?:\s[^>]*)?>([\s\S]*?)<\/item>/gi)].map(match => match[1]);
 }
 
 function getArticleUrl(raw) {
@@ -47,7 +47,6 @@ export async function onRequestGet({ request }) {
   } catch {}
 
   try {
-    // Bing 일반 검색 RSS는 q + format=rss 형태로 단순하게 요청한다.
     const endpoint = new URL("https://www.bing.com/search");
     endpoint.search = new URLSearchParams({
       q: query,
@@ -78,10 +77,10 @@ export async function onRequestGet({ request }) {
 
     const items = extractItems(body);
     if (!items.length) {
-      const preview = body.replace(/<script[\\s\\S]*?<\\/script>/gi, " ")
-        .replace(/<style[\\s\\S]*?<\\/style>/gi, " ")
+      const preview = body.replace(/<script[\s\S]*?<\/script>/gi, " ")
+        .replace(/<style[\s\S]*?<\/style>/gi, " ")
         .replace(/<[^>]*>/g, " ")
-        .replace(/\\s+/g, " ")
+        .replace(/\s+/g, " ")
         .trim()
         .slice(0, 180);
 
@@ -105,7 +104,7 @@ export async function onRequestGet({ request }) {
         url: target,
         source
       };
-    }).filter(item => item.title && /^https?:\\/\\//i.test(item.url));
+    }).filter(item => item.title && /^https?:\/\//i.test(item.url));
 
     const response = Response.json({
       results: results.slice(0, 20),
