@@ -230,24 +230,40 @@ function App() {
     const tokens=[...new Set(words(q))];
     if (!q) return 0;
     const providerScore=Number(item.score)||0;
-    let score=providerScore*0.45;
-    if (title===q) score+=55;
-    else if (title.startsWith(q)) score+=45;
-    else if (title.includes(q)) score+=36;
-    if (desc.includes(q)) score+=12;
+    let score=providerScore*0.35;
+    if (title===q) score+=58;
+    else if (title.startsWith(q)) score+=48;
+    else if (title.includes(q)) score+=39;
+    if (desc.includes(q)) score+=10;
     let titleHits=0, descHits=0;
-    for (const token of tokens) {
-      if (title.includes(token)) titleHits++;
-      if (desc.includes(token)) descHits++;
-    }
+    for (const token of tokens) { if (title.includes(token)) titleHits++; if (desc.includes(token)) descHits++; }
     if (tokens.length) {
-      score += (titleHits/tokens.length)*25;
-      score += (descHits/tokens.length)*8;
+      score+=(titleHits/tokens.length)*30;
+      score+=(descHits/tokens.length)*7;
+      if (titleHits===tokens.length) score+=7;
+      if (titleHits===0 && descHits<tokens.length) score-=8;
     }
-    // Prefer concise, directly matching titles over incidental mentions in long descriptions.
-    if (titleHits===0 && descHits>0) score=Math.min(score,24);
-    if (title.length>100) score-=3;
+    if (!desc.trim()) score-=4;
+    if (title.length>110) score-=4;
+    if (title.length<3) score-=12;
+    try { if (new URL(item.url).protocol==="https:") score+=1; } catch {}
     return Math.max(0,Math.min(100,Math.round(score)));
+  }
+  function getResultSignals(item, term) {
+    const signals=[]; let host="";
+    try { const url=new URL(item.url); host=url.hostname.toLowerCase().replace(/^www\\./,"");
+      if (url.protocol==="https:") signals.push({label:"HTTPS",detail:"브라우저와 사이트 사이의 연결이 암호화됩니다."});
+      else signals.push({label:"HTTP",detail:"암호화되지 않은 연결입니다. 민감한 정보 입력은 피하세요."});
+    } catch {}
+    if (String(item.description||"").trim()) signals.push({label:"설명 있음",detail:"검색 결과에 설명 문구가 제공됩니다."});
+    const raw=item.date||item.publishedAt||"";
+    const parsed=Date.parse(/^\\d{8}/.test(String(raw))?String(raw).slice(0,4)+"-"+String(raw).slice(4,6)+"-"+String(raw).slice(6,8):raw);
+    if (raw && Number.isFinite(parsed)) signals.push({label:"날짜 있음",detail:"검색 결과에 날짜 정보가 표시됩니다. 실제 게시일과 다를 수 있습니다."});
+    if (/\\.(go\\.kr|gov\\.kr|ac\\.kr|edu)$/i.test(host)) signals.push({label:"기관 도메인",detail:"정부·교육기관 계열 도메인 형식입니다. 사이트의 개별 내용은 별도 확인이 필요합니다."});
+    const q=String(term||"").toLowerCase().trim(), title=String(item.title||"").toLowerCase();
+    const matched=q && title.includes(q), tokens=[...new Set(words(q))], hits=tokens.filter(token=>title.includes(token)).length;
+    const reason=matched?"제목에 검색어가 포함됨":(tokens.length&&hits?("제목에서 검색어 "+hits+"/"+tokens.length+"개 확인"):"설명·검색엔진 점수 등을 종합");
+    return {signals,reason};
   }
   function diversifyResults(items) {
     const groups=new Map();
@@ -608,7 +624,8 @@ function App() {
               {visibleResults.map(item => <article className="result-card" key={item.id}>
                 {item.image && <a className="result-thumb" href={item.url} target={openNewTab ? "_blank" : "_self"} rel="noreferrer"><img src={item.image} alt="" loading="lazy" /></a>}
                 <div className="result-copy">
-                  <div className="result-source">{activeTab==="all"?({web:"웹",news:"뉴스",videos:"동영상",wiki:"백과사전"}[item.kind]||item.source):item.source}{activeTab==="all"&&<span className="relevance-score">관련도 {item.score}</span>}</div>
+                  <div className="result-source">{activeTab==="all"?({web:"웹",news:"뉴스",videos:"동영상",wiki:"백과사전"}[item.kind]||item.source):item.source}<span className="relevance-score">관련도 {item.score}</span></div>
+                  <div className="result-quality" title={getResultSignals(item,query).reason}><span>노출 이유: {getResultSignals(item,query).reason}</span>{getResultSignals(item,query).signals.map(signal=><span className="quality-signal" key={signal.label} title={signal.detail}>{signal.label}</span>)}</div>
                   <a className="result-title" href={item.url} target={openNewTab ? "_blank" : "_self"} rel="noreferrer">{item.title}<ExternalLink size={14} /></a>
                   <p>{item.description}</p>
                   <span className="result-url">{item.url}</span>
