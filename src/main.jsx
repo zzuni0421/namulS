@@ -165,6 +165,8 @@ function App() {
   const [agentLoading, setAgentLoading] = useState(false);
   const [agentReport, setAgentReport] = useState("");
   const [agentSources, setAgentSources] = useState([]);
+  const [graphInsight, setGraphInsight] = useState("");
+  const [graphInsightLoading, setGraphInsightLoading] = useState(false);
 
 
   useEffect(() => {
@@ -661,6 +663,17 @@ function App() {
     setBrowserHistory(current=>[{title:tab.title,url:tab.url,visitedAt:new Date().toISOString()},...current.filter(x=>x.url!==tab.url)].slice(0,100));
     window.open(tab.url,"_blank","noopener,noreferrer");
   }
+  async function analyzeGraph() {
+    if(!results.length||graphInsightLoading)return;
+    setGraphInsightLoading(true);setGraphInsight("");
+    try {
+      const sources=uniqueResults(results).slice(0,8).filter(x=>x.url).map(x=>({title:x.title,description:x.description,url:x.url,source:x.source||x.kind||"웹"}));
+      const response=await fetch("/api/summary",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:"graph",query,sources})});
+      const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"관계 분석을 완료하지 못했습니다.");
+      setGraphInsight(data.answer||"분석 결과가 없습니다.");
+    } catch(err){setGraphInsight("분석 오류: "+(err.message||"다시 시도해 주세요."));}
+    finally{setGraphInsightLoading(false);}
+  }
   async function runAgent(event) {
     event.preventDefault(); const goal=agentGoal.trim(); if(!goal||agentLoading)return;
     setAgentLoading(true);setAgentReport("");setAgentSources([]);
@@ -668,7 +681,8 @@ function App() {
       const goalLower=goal.toLowerCase(), queryLower=query.trim().toLowerCase();
       const seed=queryLower&&(goalLower.includes(queryLower)||queryLower.includes(goalLower))?uniqueResults(results).slice(0,5):[];
       const gathered=[...seed];
-      const terms=[...new Set([goal,...relatedTerms.slice(0,3).map(term=>goal+" "+term)])].slice(0,4);
+      const expansions=seed.length?relatedTerms.slice(0,3).map(term=>goal+" "+term):[...new Set(words(goal))].slice(0,3).map(term=>goal+" "+term);
+      const terms=[...new Set([goal,...expansions])].slice(0,4);
       for(const term of terms.slice(seed.length?1:0)){const response=await fetch("/api/search?q="+encodeURIComponent(term)+"&safe="+(safeSearch?"on":"off"));if(!response.ok)continue;const data=await response.json().catch(()=>({}));gathered.push(...(data.results||[]));}
       const unique=uniqueResults(gathered).filter(x=>x.url&&/^https?:\/\//i.test(x.url)).slice(0,8);
       if(!unique.length)throw new Error("조사할 검색 자료를 찾지 못했습니다. 먼저 검색을 실행하거나 다른 목표를 입력해 주세요.");
@@ -703,7 +717,7 @@ function App() {
           <span>namul<span className="brand-s">S</span></span>
         </button>
         <div className="top-actions">
-          <button className="icon-button desktop-action" onClick={() => setPanel(panel === "graph" ? "" : "graph")} aria-label="지식 그래프" title="AI 지식 그래프"><Network size={18}/></button>
+          <button className="icon-button desktop-action" onClick={() => setPanel(panel === "graph" ? "" : "graph")} aria-label="지식 그래프" title="지식 그래프"><Network size={18}/></button>
           <button className="icon-button desktop-action" onClick={() => setPanel(panel === "browser" ? "" : "browser")} aria-label="나만의 브라우저" title="나만의 브라우저"><Compass size={18}/></button>
           <button className="icon-button desktop-action" onClick={() => setPanel(panel === "agent" ? "" : "agent")} aria-label="AI 에이전트" title="AI 에이전트"><Bot size={18}/></button>
           <button className="icon-button desktop-action" onClick={() => setPanel(panel === "projects" ? "" : "projects")} aria-label="리서치 워크스페이스" title="리서치 워크스페이스"><Layers size={18}/></button>
@@ -895,13 +909,15 @@ function App() {
       </div>}
       {panel === "graph" && <div className="panel-backdrop" onClick={()=>setPanel("")}>
         <aside className="side-panel graph-panel" onClick={event=>event.stopPropagation()}>
-          <div className="panel-head"><div><span className="panel-kicker">KNOWLEDGE MAP</span><h2>AI 지식 그래프</h2></div><button className="icon-button" onClick={()=>setPanel("")}><X size={18}/></button></div>
+          <div className="panel-head"><div><span className="panel-kicker">KNOWLEDGE MAP</span><h2>지식 그래프</h2></div><button className="icon-button" onClick={()=>setPanel("")}><X size={18}/></button></div>
           <p className="graph-description">현재 검색 결과의 제목과 설명에서 함께 등장하는 핵심 단어를 연결했습니다. 노드를 누르면 해당 키워드로 다시 검색합니다.</p>
           {graphData.nodes.length ? <div className="knowledge-graph"><svg viewBox="0 0 460 380" role="img" aria-label="검색 결과 핵심 키워드 관계 그래프">
             {graphData.edges.map((edge,index)=>{const a=graphData.nodes.find(n=>n.id===edge.from),b=graphData.nodes.find(n=>n.id===edge.to);return a&&b?<line key={index} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="currentColor" strokeOpacity={Math.min(.5,.12+edge.weight*.08)} strokeWidth={1+edge.weight*.35}/>:null})}
             {graphData.nodes.map(node=><g key={node.id} className="graph-node" onClick={()=>{setPanel("");search(query+" "+node.id,"web");}} role="button" tabIndex="0"><circle cx={node.x} cy={node.y} r={Math.min(27,15+node.count*2)}/><text x={node.x} y={node.y+4}>{node.id.length>9?node.id.slice(0,8)+"…":node.id}</text></g>)}
           </svg></div> : <div className="panel-empty"><Network size={25}/><p>그래프를 만들 검색 결과가 없습니다.</p><span>먼저 검색을 실행해 자료를 모아 주세요.</span></div>}
           <div className="graph-legend"><span>● 핵심 키워드</span><span>선이 진할수록 여러 자료에서 함께 등장합니다.</span></div>
+          <button className="project-primary-button graph-ai-button" onClick={analyzeGraph} disabled={!results.length||graphInsightLoading}><Sparkles size={14}/>{graphInsightLoading?"AI가 관계를 분석하는 중…":"AI로 주제 관계 해석하기"}</button>
+          {graphInsight && <div className="agent-report graph-insight"><MarkdownAnswer content={graphInsight}/></div>}
         </aside></div>}
       {panel === "browser" && <div className="panel-backdrop" onClick={()=>setPanel("")}>
         <aside className="side-panel browser-panel" onClick={event=>event.stopPropagation()}>
