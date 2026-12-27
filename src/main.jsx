@@ -69,7 +69,51 @@ function App() {
 
   const suggestions = useMemo(() => history.slice(0, 5), [history]);
   function words(value = "") { return (String(value).toLowerCase().match(/[가-힣]{2,}|[a-z0-9]{2,}/g)||[]).filter(w=>!["그리고","하지만","대한","관련","정보","검색","소개","에서","으로","하는","있다","위한","the","and","for"].includes(w)); }
-  function scoreResult(item, term) { const tokens=[...new Set(words(term))], title=String(item.title||"").toLowerCase(), desc=String(item.description||"").toLowerCase(); return tokens.reduce((s,w)=>s+(title.includes(w)?8:0)+(desc.includes(w)?3:0),title.includes(term.toLowerCase())?10:0); }
+  function scoreResult(item, term) {
+    const q=String(term||"").toLowerCase().trim();
+    const title=String(item.title||"").toLowerCase();
+    const desc=String(item.description||"").toLowerCase();
+    const tokens=[...new Set(words(q))];
+    if (!q) return 0;
+    let score=0;
+    if (title===q) score+=55;
+    else if (title.startsWith(q)) score+=45;
+    else if (title.includes(q)) score+=36;
+    if (desc.includes(q)) score+=12;
+    let titleHits=0, descHits=0;
+    for (const token of tokens) {
+      if (title.includes(token)) titleHits++;
+      if (desc.includes(token)) descHits++;
+    }
+    if (tokens.length) {
+      score += (titleHits/tokens.length)*25;
+      score += (descHits/tokens.length)*8;
+    }
+    // Prefer concise, directly matching titles over incidental mentions in long descriptions.
+    if (titleHits===0 && descHits>0) score=Math.min(score,24);
+    if (title.length>100) score-=3;
+    return Math.max(0,Math.min(100,Math.round(score)));
+  }
+  function diversifyResults(items) {
+    const groups=new Map();
+    for (const item of items) {
+      const key=item.kind||"web";
+      if (!groups.has(key)) groups.set(key,[]);
+      groups.get(key).push(item);
+    }
+    for (const group of groups.values()) group.sort((a,b)=>(b.score||0)-(a.score||0));
+    const output=[];
+    const kinds=["web","news","videos","wiki"];
+    let added=true;
+    while(added) {
+      added=false;
+      for(const kind of kinds) {
+        const group=groups.get(kind);
+        if(group?.length) { output.push(group.shift()); added=true; }
+      }
+    }
+    return output;
+  }
   function uniqueResults(items) { const seen=new Set(); return items.filter(x=>{const k=String(x.url||x.title||x.id).toLowerCase().replace(/^https?:\/\//,"").replace(/www\./,"").replace(/\/$/,"");if(seen.has(k))return false;seen.add(k);return true;}); }
   const relatedTerms=useMemo(()=>{const base=new Set(words(query)),counts=new Map();results.slice(0,24).forEach(x=>words(x.title+" "+(x.description||"").slice(0,100)).forEach(w=>{if(!base.has(w))counts.set(w,(counts.get(w)||0)+1)}));return [...counts].sort((a,b)=>b[1]-a[1]).slice(0,7).map(([w])=>w)},[results,query]);
   const visibleResults=useMemo(()=>{let list=hideDuplicates?uniqueResults(results):[...results];if(activeTab==="all"&&sourceFilter!=="all")list=list.filter(x=>x.kind===sourceFilter);return list.sort((a,b)=>sortMode==="latest"?new Date(b.date||b.publishedAt||0).getTime()-new Date(a.date||a.publishedAt||0).getTime():(b.score||0)-(a.score||0))},[results,activeTab,sourceFilter,sortMode,hideDuplicates]);
@@ -190,7 +234,7 @@ function App() {
         }));
       }
       const ranked=data.map(item=>({...item,score:scoreResult(item,term)}));
-      setResults(nextTab==="all"?uniqueResults(ranked).sort((a,b)=>b.score-a.score):ranked);
+      setResults(nextTab==="all"?diversifyResults(uniqueResults(ranked)):ranked.sort((a,b)=>b.score-a.score));
       setSourceFilter("all");
       if (!data.length) setError("검색 결과가 없습니다. 다른 검색어로 다시 시도해 보세요.");
     } catch (err) {
