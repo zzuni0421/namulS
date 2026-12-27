@@ -148,6 +148,7 @@ function App() {
   const [summaryFeedback, setSummaryFeedback] = useState("");
   const [comparison, setComparison] = useState(null);
   const [comparisonLoading, setComparisonLoading] = useState(false);
+  const [selectedSourceIds, setSelectedSourceIds] = useState([]);
   const [credibilityByUrl, setCredibilityByUrl] = useState({});
   const [credibilityLoading, setCredibilityLoading] = useState("");
   const [trending, setTrending] = useState([]);
@@ -306,6 +307,7 @@ function App() {
     setAiSummary(null);
     setComparison(null);
     setCredibilityByUrl({});
+    setSelectedSourceIds([]);
     setSummaryFeedback("");
     setFollowupMessages([]);
     setFollowupInput("");
@@ -461,6 +463,22 @@ function App() {
       if (!response.ok) throw new Error(data.error || "출처 비교를 완료하지 못했습니다.");
       setComparison(data);
     } catch (err) { setSummaryError(err.message || "출처 비교 중 문제가 발생했습니다."); }
+    finally { setComparisonLoading(false); }
+  }
+
+  async function compareSelectedSources() {
+    const selected = uniqueResults(results).filter(item => selectedSourceIds.includes(String(item.url || item.id))).slice(0, 8);
+    if (selected.length < 2 || comparisonLoading) return;
+    setComparisonLoading(true);
+    setSummaryError("");
+    setComparison(null);
+    try {
+      const sources = selected.map(item => ({title:item.title,description:item.description,url:item.url,source:item.source || item.kind || "웹"}));
+      const response = await fetch("/api/summary",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:"compare",query,sources})});
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "선택한 출처 비교를 완료하지 못했습니다.");
+      setComparison(data);
+    } catch(err) { setSummaryError(err.message || "선택한 출처 비교 중 문제가 발생했습니다."); }
     finally { setComparisonLoading(false); }
   }
 
@@ -667,7 +685,7 @@ function App() {
           </div>
 
           {!loading && results.length>0 && <div className="discovery-tools">
-            <div className="ai-summary-action"><div><strong><Sparkles size={15}/> AI 검색 분석</strong><span>검색 결과를 요약하거나 출처별 공통점과 차이점을 비교합니다.</span></div><div className="ai-analysis-buttons"><button onClick={generateSummary} disabled={summaryLoading}>{summaryLoading?"분석 중...":aiSummary?"다시 요약":"AI 요약"} <ArrowRight size={14}/></button><button className="compare-sources-button" onClick={compareSources} disabled={comparisonLoading}>{comparisonLoading?"비교 중...":comparison?"다시 비교":"출처 비교"} <Layers size={14}/></button></div></div>
+            <div className="ai-summary-action"><div><strong><Sparkles size={15}/> AI 검색 분석</strong><span>검색 결과를 요약하거나 출처별 공통점과 차이점을 비교합니다.</span></div><div className="ai-analysis-buttons"><button onClick={generateSummary} disabled={summaryLoading}>{summaryLoading?"분석 중...":aiSummary?"다시 요약":"AI 요약"} <ArrowRight size={14}/></button><button className="compare-sources-button" onClick={compareSources} disabled={comparisonLoading}>{comparisonLoading?"비교 중...":comparison?"다시 비교":"출처 비교"} <Layers size={14}/></button><button className="compare-sources-button selected-compare-button" onClick={compareSelectedSources} disabled={comparisonLoading || selectedSourceIds.length<2}>{comparisonLoading?"비교 중…":`선택 비교 (${selectedSourceIds.length})`} <Check size={14}/></button></div></div>
             <div className="domain-filter"><Globe size={14}/><input value={domainFilter} onChange={e=>setDomainFilter(e.target.value)} placeholder="사이트 필터 (예: namu.wiki, wikipedia.org)"/>{domainFilter&&<button onClick={()=>setDomainFilter("")}>초기화</button>}</div>
             <div className="result-refine"><Search size={14}/><input value={resultFilter} onChange={e=>setResultFilter(e.target.value)} placeholder="현재 결과 안에서 다시 찾기"/>{resultFilter&&<button onClick={()=>setResultFilter("")}>지우기</button>}</div>
             <div className="tool-row"><button className="export-results-button" onClick={exportResults} disabled={!visibleResults.length}><ArrowUpRight size={13}/> CSV 내보내기</button><button className="export-results-button" onClick={exportResearchReport} disabled={!aiSummary?.answer && !comparison?.answer && !Object.keys(credibilityByUrl).length}><Sparkles size={13}/> AI 보고서 저장</button><label><Clock3 size={14}/> 기간 <select value={dateRange} onChange={e=>setDateRange(e.target.value)}><option value="all">전체 기간</option><option value="7">최근 7일</option><option value="30">최근 30일</option><option value="365">최근 1년</option></select></label><label><SlidersHorizontal size={14}/> 정렬 <select value={sortMode} onChange={e=>setSortMode(e.target.value)}><option value="relevance">관련도순</option><option value="latest">최신순</option></select></label><label className="toggle-tool"><input type="checkbox" checked={hideDuplicates} onChange={e=>setHideDuplicates(e.target.checked)}/> 중복 숨기기</label><label className="toggle-tool"><input type="checkbox" checked={compactView} onChange={e=>setCompactView(e.target.checked)}/> 간결하게</label></div>
@@ -704,7 +722,7 @@ function App() {
                   <span className="result-url">{item.url}</span>
                   <div className="result-actions"><button className="preview-toggle" onClick={()=>setPreviewId(previewId===item.id?"":item.id)}><Eye size={13}/>{previewId===item.id?"미리보기 닫기":"내용 미리보기"}</button>
                   <button className="preview-toggle" onClick={()=>copyResultLink(item)}>{copiedId===String(item.id)?<Check size={13}/>:<Copy size={13} />}{copiedId===String(item.id)?"복사됨":"링크 복사"}</button>
-                  <button className="preview-toggle source-analysis-button" onClick={()=>analyzeSource(item)} disabled={credibilityLoading===String(item.url||item.id)}><Sparkles size={13}/>{credibilityLoading===String(item.url||item.id)?"분석 중…":credibilityByUrl[String(item.url||item.id)]?"다시 분석":"출처 분석"}</button></div>
+                  <label className="source-select-label"><input type="checkbox" aria-label="출처 비교 대상으로 선택" checked={selectedSourceIds.includes(String(item.url || item.id))} onChange={e=>setSelectedSourceIds(current=>e.target.checked?[...new Set([...current,String(item.url || item.id)])]:current.filter(id=>id!==String(item.url || item.id)))}/> 비교 선택</label><button className="preview-toggle source-analysis-button" onClick={()=>analyzeSource(item)} disabled={credibilityLoading===String(item.url||item.id)}><Sparkles size={13}/>{credibilityLoading===String(item.url||item.id)?"분석 중…":credibilityByUrl[String(item.url||item.id)]?"다시 분석":"출처 분석"}</button></div>
                   {credibilityByUrl[String(item.url||item.id)] && <div className="source-analysis-panel"><strong><Sparkles size={13}/> AI 출처 점검</strong><MarkdownAnswer content={credibilityByUrl[String(item.url||item.id)]}/><p className="source-analysis-disclaimer">검색 결과의 제목·설명·도메인만을 바탕으로 한 참고 분석입니다. 실제 운영 주체와 원문, 최신 정보는 직접 확인하세요.</p></div>}
                   {previewId===item.id && <div className="result-preview"><strong>{item.title}</strong><p>{item.description || "제공된 요약이 없습니다. 원문 사이트에서 확인해 주세요."}</p><a href={item.url} target="_blank" rel="noreferrer">원문 열기 <ExternalLink size={12}/></a></div>}
                 </div>
