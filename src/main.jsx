@@ -73,17 +73,11 @@ function App() {
     try {
       let data = [];
       if (nextTab === "news") {
-        const url = new URL("https://api.gdeltproject.org/api/v2/doc/doc");
-        url.search = new URLSearchParams({
-          query: term,
-          mode: "ArtList",
-          format: "json",
-          maxrecords: "18",
-          sort: "DateDesc"
-        });
-        const response = await fetch(url);
-        if (!response.ok) throw new Error("뉴스 검색 서버에 연결하지 못했습니다.");
-        const json = await response.json();
+        const response = await fetch("/api/news?q=" + encodeURIComponent(term));
+        const json = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          throw new Error(json.error || "뉴스 검색 서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.");
+        }
         data = (json.articles || []).map((item, index) => ({
           id: item.url || String(index),
           title: item.title || "제목 없음",
