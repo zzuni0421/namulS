@@ -1,9 +1,8 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  ArrowDownLeft, ArrowLeft, ArrowRight, Bookmark, Check, ChevronDown,
-  Clock3, Command, ExternalLink, Globe2, Image as ImageIcon, Menu,
-  Moon, Newspaper, Search, Settings2, Sparkles, Sun, Trash2, X
+  ArrowDownLeft, ArrowRight, Bookmark, Clock3, Command, ExternalLink,
+  Globe2, Image as ImageIcon, Menu, Moon, Newspaper, Search, Sun, Trash2, X
 } from "lucide-react";
 import brandMark from "./assets/namuls-mark.svg";
 import glassOrbit from "./assets/glass-orbit.svg";
@@ -123,7 +122,7 @@ function App() {
           };
         }).filter(item => item.image);
       } else {
-        const url = new URL("https://en.wikipedia.org/w/api.php");
+        const url = new URL("https://ko.wikipedia.org/w/api.php");
         url.search = new URLSearchParams({
           action: "query",
           list: "search",
@@ -139,14 +138,14 @@ function App() {
           id: item.pageid,
           title: item.title,
           description: item.snippet?.replace(/<[^>]*>/g, "") || "문서 요약을 확인해 보세요.",
-          url: "https://en.wikipedia.org/wiki/" + encodeURIComponent(item.title.replace(/ /g, "_")),
+          url: "https://ko.wikipedia.org/wiki/" + encodeURIComponent(item.title.replace(/ /g, "_")),
           image: "",
-          source: "Wikipedia"
+          source: "한국어 위키백과"
         }));
         if (nextTab === "web") {
           data = data.map(item => ({
             ...item,
-            description: item.description + " · Wikipedia에서 제공하는 검색 결과"
+            description: item.description + " · 한국어 위키백과 검색 결과"
           }));
         }
       }
