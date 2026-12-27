@@ -38,8 +38,7 @@ export async function onRequestGet({ request, env }) {
         limit: 20,
         sources: ["web"],
         country: "KR",
-        lang: "ko",
-        scrapeOptions: { formats: ["summary"] }
+        lang: "ko"
       }),
       signal: AbortSignal.timeout(20000)
     });
