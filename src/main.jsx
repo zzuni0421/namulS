@@ -206,8 +206,21 @@ function App() {
     else if(event.key==="Enter" && autocompleteIndex>=0){event.preventDefault();setFocused(false);setAutocompleteIndex(-1);search(autocompleteItems[autocompleteIndex],activeTab);}
   }
   const correctedQuery = useMemo(() => {
+    const q=query.trim().toLowerCase();
     const fixes={"나무위키이":"나무위키","나무위기":"나무위키","대하민국":"대한민국","인공지능ㅇ":"인공지능","로블록수":"로블록스","유투브":"유튜브"};
-    return fixes[query.trim()] || "";
+    if(fixes[q]) return fixes[q];
+    if(!q || q.includes(" ")) return "";
+    const candidates=["나무위키","대한민국","인공지능","날씨","환율","우주탐사","로블록스","유튜브","네이버","구글","검색엔진","챗지피티","마인크래프트","javascript","javascript tutorial","python","youtube","google","wikipedia"];
+    const distance=(a,b)=>{
+      const row=Array.from({length:b.length+1},(_,i)=>i);
+      for(let i=1;i<=a.length;i++){
+        let prev=row[0];row[0]=i;
+        for(let j=1;j<=b.length;j++){const current=row[j];row[j]=Math.min(row[j]+1,row[j-1]+1,prev+(a[i-1]===b[j-1]?0:1));prev=current;}
+      }
+      return row[b.length];
+    };
+    const match=candidates.map(word=>({word,score:distance(q,word.toLowerCase())})).filter(x=>x.word.toLowerCase()!==q&&x.score===1).sort((a,b)=>a.score-b.score)[0];
+    return match?.word || "";
   },[query]);
   function words(value = "") { return (String(value).toLowerCase().match(/[가-힣]{2,}|[a-z0-9]{2,}/g)||[]).filter(w=>!["그리고","하지만","대한","관련","정보","검색","소개","에서","으로","하는","있다","위한","the","and","for"].includes(w)); }
   function scoreResult(item, term) {
