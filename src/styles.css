@@ -463,3 +463,5 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 .agent-report{margin-top:15px;padding:16px;border:1px solid rgba(111,145,231,.28);border-radius:15px;background:var(--glass-strong);color:var(--text);font-size:11px;line-height:1.8}
 .agent-report .markdown-answer{margin-top:12px}
 @media(max-width:600px){.graph-panel,.browser-panel,.agent-panel{width:100%}.browser-address-form{gap:5px}.browser-address-form button{padding:8px}}
+
+.graph-ai-button{width:100%;margin-top:14px}.graph-insight{margin-top:12px}
