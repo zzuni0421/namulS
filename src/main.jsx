@@ -301,7 +301,7 @@ function App() {
                 {item.image && <a className="result-thumb" href={item.url} target={openNewTab ? "_blank" : "_self"} rel="noreferrer"><img src={item.image} alt="" loading="lazy" /></a>}
                 <div className="result-copy">
                   <div className="result-source">{item.source}</div>
-                  <a className="result-title" href={item.url} target="_blank" rel="noreferrer">{item.title}<ExternalLink size={14} /></a>
+                  <a className="result-title" href={item.url} target={openNewTab ? "_blank" : "_self"} rel="noreferrer">{item.title}<ExternalLink size={14} /></a>
                   <p>{item.description}</p>
                   <span className="result-url">{item.url}</span>
                 </div>
@@ -312,7 +312,7 @@ function App() {
           {activeTab === "map" && results.length > 0 && results[0].lat && (
             <div className="map-preview">
               <iframe title="검색 장소 지도" loading="lazy" src={"https://www.openstreetmap.org/export/embed.html?bbox=" + (results[0].lon - 0.08) + "%2C" + (results[0].lat - 0.05) + "%2C" + (results[0].lon + 0.08) + "%2C" + (results[0].lat + 0.05) + "&layer=mapnik&marker=" + results[0].lat + "%2C" + results[0].lon} />
-              <a href={results[0].url} target="_blank" rel="noreferrer">OpenStreetMap에서 크게 보기</a>
+              <a href={results[0].url} target={openNewTab ? "_blank" : "_self"} rel="noreferrer">OpenStreetMap에서 크게 보기</a>
             </div>
           )}
           {activeTab === "web" && !loading && results.length > 0 && (
@@ -356,7 +356,7 @@ function App() {
       {panel === "saved" && <div className="panel-backdrop" onClick={() => setPanel("")}>
         <aside className="side-panel" onClick={event => event.stopPropagation()}>
           <div className="panel-head"><div><span className="panel-kicker">YOUR LIBRARY</span><h2>저장한 항목</h2></div><button className="icon-button" onClick={() => setPanel("")}><X size={18} /></button></div>
-          {saved.length ? <div className="saved-list">{saved.map(item => <div className="saved-item" key={item.id}><div><a href={item.url} target="_blank" rel="noreferrer">{item.title}</a><p>{item.source || "namulS"}</p></div><button className="icon-button small" onClick={() => toggleSaved(item)} aria-label="삭제"><Trash2 size={16} /></button></div>)}</div> : <div className="panel-empty"><Bookmark size={24} /><p>아직 저장한 항목이 없습니다.</p><span>검색 결과에서 북마크를 눌러 보관할 수 있어요.</span></div>}
+          {saved.length ? <div className="saved-list">{saved.map(item => <div className="saved-item" key={item.id}><div><a href={item.url} target={openNewTab ? "_blank" : "_self"} rel="noreferrer">{item.title}</a><p>{item.source || "namulS"}</p></div><button className="icon-button small" onClick={() => toggleSaved(item)} aria-label="삭제"><Trash2 size={16} /></button></div>)}</div> : <div className="panel-empty"><Bookmark size={24} /><p>아직 저장한 항목이 없습니다.</p><span>검색 결과에서 북마크를 눌러 보관할 수 있어요.</span></div>}
         </aside>
       </div>}
 
