@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   ArrowDownLeft, ArrowRight, Bookmark, Clock3, Command, ExternalLink,
-  Globe2, Image as ImageIcon, Menu, Moon, Newspaper, Search, Sun, Trash2, X
+  Globe2, Image as ImageIcon, MapPin, Menu, Moon, Newspaper, Search, Settings, Sun, Trash2, X, Youtube
 } from "lucide-react";
 import brandMark from "./assets/namuls-mark.svg";
 import glassOrbit from "./assets/glass-orbit.svg";
@@ -12,6 +12,8 @@ const TABS = [
   { id: "web", label: "웹", icon: Globe2 },
   { id: "images", label: "이미지", icon: ImageIcon },
   { id: "news", label: "뉴스", icon: Newspaper },
+  { id: "videos", label: "동영상", icon: Youtube },
+  { id: "map", label: "지도", icon: MapPin },
   { id: "wiki", label: "백과사전", icon: Command }
 ];
 
@@ -42,6 +44,10 @@ function App() {
   const [theme, setTheme] = useState(() => localStorage.getItem(STORE.theme) || "light");
   const [panel, setPanel] = useState("");
   const [focused, setFocused] = useState(false);
+  const [page, setPage] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
+  const [safeSearch, setSafeSearch] = useState(() => localStorage.getItem("namuls-safe-search") !== "false");
+  const [openNewTab, setOpenNewTab] = useState(() => localStorage.getItem("namuls-new-tab") !== "false");
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -68,6 +74,8 @@ function App() {
     setError("");
     setPanel("");
     setResults([]);
+    setPage(0);
+    setHasMore(false);
     setHistory(current => [term, ...current.filter(item => item.toLowerCase() !== term.toLowerCase())].slice(0, 20));
 
     try {
@@ -115,6 +123,36 @@ function App() {
             source: "Wikimedia Commons"
           };
         }).filter(item => item.image);
+      } else if (nextTab === "web") {
+        const response = await fetch("/api/search?q=" + encodeURIComponent(term) + "&page=" + page + "&safe=" + (safeSearch ? "on" : "off"));
+        const json = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(json.error || "웹 검색 서버에 연결하지 못했습니다.");
+        data = json.results || [];
+        setHasMore(Boolean(json.hasMore));
+      } else if (nextTab === "videos") {
+        const videoUrl = "https://www.youtube.com/results?search_query=" + encodeURIComponent(term);
+        data = [{
+          id: videoUrl,
+          title: "\"" + term + "\" 동영상 검색 결과",
+          description: "YouTube에서 검색어와 관련된 동영상을 확인할 수 있습니다. 검색 결과는 YouTube에서 제공됩니다.",
+          url: videoUrl,
+          image: "",
+          source: "YouTube"
+        }];
+      } else if (nextTab === "map") {
+        const response = await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=20&accept-language=ko&q=" + encodeURIComponent(term));
+        if (!response.ok) throw new Error("지도 검색 서버에 연결하지 못했습니다.");
+        const places = await response.json();
+        data = places.map(item => ({
+          id: item.place_id,
+          title: item.name || item.display_name.split(",")[0],
+          description: item.display_name,
+          url: "https://www.openstreetmap.org/?mlat=" + item.lat + "&mlon=" + item.lon + "#map=16/" + item.lat + "/" + item.lon,
+          image: "",
+          source: item.type || item.class || "OpenStreetMap",
+          lat: Number(item.lat),
+          lon: Number(item.lon)
+        }));
       } else {
         const url = new URL("https://ko.wikipedia.org/w/api.php");
         url.search = new URLSearchParams({
@@ -126,7 +164,7 @@ function App() {
           origin: "*"
         });
         const response = await fetch(url);
-        if (!response.ok) throw new Error("검색 서버에 연결하지 못했습니다.");
+        if (!response.ok) throw new Error("백과사전 검색 서버에 연결하지 못했습니다.");
         const json = await response.json();
         data = (json.query?.search || []).map(item => ({
           id: item.pageid,
@@ -136,12 +174,6 @@ function App() {
           image: "",
           source: "한국어 위키백과"
         }));
-        if (nextTab === "web") {
-          data = data.map(item => ({
-            ...item,
-            description: item.description + " · 한국어 위키백과 검색 결과"
-          }));
-        }
       }
       setResults(data);
       if (!data.length) setError("검색 결과가 없습니다. 다른 검색어로 다시 시도해 보세요.");
@@ -187,6 +219,7 @@ function App() {
           <button className="icon-button desktop-action" onClick={() => setPanel(panel === "saved" ? "" : "saved")} aria-label="저장한 항목">
             <Bookmark size={18} />
           </button>
+          <button className="icon-button desktop-action" onClick={() => setPanel(panel === "settings" ? "" : "settings")} aria-label="검색 설정"><Settings size={18} /></button>
           <button className="icon-button" onClick={() => setTheme(theme === "light" ? "dark" : "light")} aria-label="테마 변경">
             {theme === "light" ? <Moon size={18} /> : <Sun size={18} />}
           </button>
@@ -219,6 +252,15 @@ function App() {
               <span>검색</span><ArrowRight size={17} />
             </button>
           </form>
+          {focused && query.trim().length > 0 && suggestions.filter(item => item.toLowerCase().includes(query.toLowerCase()) && item.toLowerCase() !== query.toLowerCase()).length > 0 && (
+            <div className="suggestion-popover">
+              {suggestions.filter(item => item.toLowerCase().includes(query.toLowerCase()) && item.toLowerCase() !== query.toLowerCase()).slice(0, 5).map(item => (
+                <button key={item} type="button" onMouseDown={event => event.preventDefault()} onClick={() => { setFocused(false); search(item, activeTab); }}>
+                  <Clock3 size={14} /><span>{item}</span><ArrowDownLeft size={14} />
+                </button>
+              ))}
+            </div>
+          )}
           {!searched && (
             <div className="search-hints">
               <span>추천 검색</span>
@@ -272,6 +314,19 @@ function App() {
               </article>)}
             </div>
           )}
+          {activeTab === "map" && results.length > 0 && results[0].lat && (
+            <div className="map-preview">
+              <iframe title="검색 장소 지도" loading="lazy" src={"https://www.openstreetmap.org/export/embed.html?bbox=" + (results[0].lon - 0.08) + "%2C" + (results[0].lat - 0.05) + "%2C" + (results[0].lon + 0.08) + "%2C" + (results[0].lat + 0.05) + "&layer=mapnik&marker=" + results[0].lat + "%2C" + results[0].lon} />
+              <a href={results[0].url} target="_blank" rel="noreferrer">OpenStreetMap에서 크게 보기</a>
+            </div>
+          )}
+          {activeTab === "web" && !loading && results.length > 0 && (
+            <div className="pagination">
+              <button disabled={page <= 0 || loading} onClick={() => { setPage(value => Math.max(0, value - 1)); search(query, "web"); }}>이전</button>
+              <span>{page + 1} 페이지</span>
+              <button disabled={!hasMore || loading} onClick={() => { setPage(value => value + 1); search(query, "web"); }}>다음</button>
+            </div>
+          )}
           <div className="source-note">검색 결과는 공개 데이터 소스에서 제공됩니다. 결과의 원문과 정확성은 각 제공 사이트에서 확인해 주세요.</div>
         </section>
       )}
@@ -294,6 +349,15 @@ function App() {
         </section>
       )}
 
+      {panel === "settings" && <div className="panel-backdrop" onClick={() => setPanel("")}>
+        <aside className="side-panel settings-panel" onClick={event => event.stopPropagation()}>
+          <div className="panel-head"><div><span className="panel-kicker">PREFERENCES</span><h2>검색 설정</h2></div><button className="icon-button" onClick={() => setPanel("")}><X size={18} /></button></div>
+          <div className="setting-row"><div><strong>세이프서치</strong><p>웹 검색에서 성인·부적절한 결과를 줄입니다.</p></div><input type="checkbox" checked={safeSearch} onChange={event => { setSafeSearch(event.target.checked); localStorage.setItem("namuls-safe-search", String(event.target.checked)); }} /></div>
+          <div className="setting-row"><div><strong>새 탭에서 열기</strong><p>검색 결과 링크를 새 탭으로 엽니다.</p></div><input type="checkbox" checked={openNewTab} onChange={event => { setOpenNewTab(event.target.checked); localStorage.setItem("namuls-new-tab", String(event.target.checked)); }} /></div>
+          <div className="setting-row"><div><strong>검색 기록</strong><p>이 기기에 최근 검색어를 저장합니다.</p></div><button className="text-action" onClick={() => setHistory([])}>기록 삭제</button></div>
+          <div className="setting-row"><div><strong>저장한 항목</strong><p>북마크한 검색 결과를 관리합니다.</p></div><button className="text-action" onClick={() => setPanel("saved")}>열기</button></div>
+        </aside>
+      </div>}
       {panel === "saved" && <div className="panel-backdrop" onClick={() => setPanel("")}>
         <aside className="side-panel" onClick={event => event.stopPropagation()}>
           <div className="panel-head"><div><span className="panel-kicker">YOUR LIBRARY</span><h2>저장한 항목</h2></div><button className="icon-button" onClick={() => setPanel("")}><X size={18} /></button></div>
@@ -301,7 +365,7 @@ function App() {
         </aside>
       </div>}
 
-      {panel === "menu" && <div className="mobile-popover"><button onClick={() => setPanel("saved")}><Bookmark size={17} />저장한 항목</button><button onClick={() => setTheme(theme === "light" ? "dark" : "light")}>{theme === "light" ? <Moon size={17} /> : <Sun size={17} />}테마 변경</button></div>}
+      {panel === "menu" && <div className="mobile-popover"><button onClick={() => setPanel("saved")}><Bookmark size={17} />저장한 항목</button><button onClick={() => setPanel("settings")}><Settings size={17} />검색 설정</button><button onClick={() => setTheme(theme === "light" ? "dark" : "light")}>{theme === "light" ? <Moon size={17} /> : <Sun size={17} />}테마 변경</button></div>}
 
       <footer className="footer"><div className="footer-brand"><img src={brandMark} alt="" />namulS</div><span>Search beyond.</span><span className="footer-copy">© 2026 namulS. Made for discovery.</span></footer>
     </main>
