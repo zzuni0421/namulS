@@ -265,3 +265,17 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
  .related-searches { gap:6px; }
  .source-filters button,.related-searches button { padding:7px 9px; }
 }
+
+
+/* Search productivity additions */
+.domain-filter { display:flex; align-items:center; gap:9px; margin-bottom:12px; padding:9px 11px; border:1px solid var(--line); border-radius:11px; color:var(--muted); background:var(--glass-strong); }
+.domain-filter input { flex:1; min-width:0; border:0; outline:0; color:var(--text); background:transparent; font:inherit; font-size:11px; }
+.domain-filter button,.spelling-suggestion button { border:0; color:var(--blue-dark); background:transparent; font-size:11px; cursor:pointer; }
+.spelling-suggestion { margin-top:12px; color:var(--muted); font-size:11px; }
+.spelling-suggestion button { font-weight:800; text-decoration:underline; }
+.preview-toggle { display:inline-flex; align-items:center; gap:5px; margin-top:8px; padding:5px 8px; border:1px solid var(--line); border-radius:8px; color:var(--muted); background:var(--glass-strong); font-size:10px; cursor:pointer; }
+.preview-toggle:hover { color:var(--blue-dark); border-color:rgba(99,135,232,.35); }
+.result-preview { margin-top:10px; padding:12px 14px; border:1px solid var(--line); border-radius:12px; background:var(--glass-strong); }
+.result-preview strong { color:var(--text); font-size:11px; }
+.result-preview p { margin:7px 0; }
+.result-preview a { display:inline-flex; align-items:center; gap:5px; color:var(--blue-dark); font-size:10px; text-decoration:none; }
