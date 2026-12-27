@@ -14,6 +14,7 @@ export async function onRequestPost({ request, env }) {
     source: String(s.source || "").slice(0, 100)
   })).filter(s => s.title && /^https?:\/\//i.test(s.url));
   if (!clean.length) return fail("요약할 수 있는 검색 결과가 없습니다.", "NO_VALID_SOURCES");
+  const isFollowup = body?.mode === "followup";
   const prompt = [
     "너는 검색 의도를 정확히 파악하는 한국어 검색 분석가다.",
     "가장 중요한 규칙: 검색어와 직접 관련된 자료만 사용하라. 단어가 제목이나 본문에 우연히 등장했다는 이유만으로 관련 자료로 취급하지 마라.",
@@ -27,8 +28,11 @@ export async function onRequestPost({ request, env }) {
     "한국어로 답하고 필요한 경우에만 짧은 제목과 목록을 사용하라.",
     "질문: " + query,
     "검색 결과:",
-    ...clean.map(s => "[" + s.n + "] " + s.title + "\\n출처: " + s.source + "\\n설명: " + s.snippet)
-  ].join("\\n\\n");
+    ...clean.map(s => "[" + s.n + "] " + s.title + "\\n출처: " + s.source + "\\n설명: " + s.snippet),
+    isFollowup ? "기존 답변: " + String(body?.answer || "").slice(0, 5000) : "",
+    isFollowup ? "대화 문맥:\\n" + (Array.isArray(body?.messages) ? body.messages.slice(-8).map(m => (m.role === "assistant" ? "AI: " : "사용자: ") + String(m.content || "").slice(0, 1200)).join("\\n") : "") : "",
+    isFollowup ? "후속 질문에 직접 답하고 앞선 문맥을 유지하라. 답변을 불필요하게 반복하지 말고 근거가 없으면 모른다고 밝혀라." : ""
+  ].filter(Boolean).join("\\n\\n");
   try {
     const result = await env.AI.run("@cf/google/gemma-4-26b-a4b-it", {
       messages: [
