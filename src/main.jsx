@@ -502,6 +502,43 @@ function App() {
     URL.revokeObjectURL(url);
   }
 
+  function exportResearchReport() {
+    const analyzed = results.filter(item => credibilityByUrl[String(item.url || item.id)]);
+    if (!aiSummary?.answer && !comparison?.answer && !analyzed.length) return;
+    const stamp = new Date().toLocaleString("ko-KR");
+    const lines = [
+      "# namulS AI 검색 조사 보고서",
+      "",
+      "- 검색어: " + query,
+      "- 생성일: " + stamp,
+      "- 안내: AI 분석은 검색 결과의 제목·설명 등 제공된 정보에 기반하며, 사실 확정이나 원문 검증을 대신하지 않습니다.",
+      ""
+    ];
+    if (aiSummary?.answer) lines.push("## AI 검색 요약", "", aiSummary.answer, "");
+    if (comparison?.answer) lines.push("## 출처 비교", "", comparison.answer, "");
+    if (analyzed.length) {
+      lines.push("## 개별 출처 점검", "");
+      analyzed.forEach((item, index) => {
+        lines.push("### " + (index + 1) + ". " + (item.title || "제목 없음"), "", "- URL: " + (item.url || ""), "", credibilityByUrl[String(item.url || item.id)], "");
+      });
+    }
+    lines.push("## 검색 결과 자료", "");
+    results.forEach((item, index) => {
+      lines.push((index + 1) + ". [" + (item.title || "제목 없음") + "](" + (item.url || "") + ")");
+      if (item.description) lines.push("   - " + item.description.replace(/\s+/g, " "));
+      lines.push("");
+    });
+    const blob = new Blob(["\uFEFF" + lines.join("\n")], {type:"text/markdown;charset=utf-8"});
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "namulS-report-" + (query || "search").replace(/[^a-zA-Z0-9가-힣_-]/g, "_").slice(0,40) + ".md";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
   async function askFollowup(event) {
     event.preventDefault();
     const question = followupInput.trim();
@@ -632,7 +669,7 @@ function App() {
             <div className="ai-summary-action"><div><strong><Sparkles size={15}/> AI 검색 분석</strong><span>검색 결과를 요약하거나 출처별 공통점과 차이점을 비교합니다.</span></div><div className="ai-analysis-buttons"><button onClick={generateSummary} disabled={summaryLoading}>{summaryLoading?"분석 중...":aiSummary?"다시 요약":"AI 요약"} <ArrowRight size={14}/></button><button className="compare-sources-button" onClick={compareSources} disabled={comparisonLoading}>{comparisonLoading?"비교 중...":comparison?"다시 비교":"출처 비교"} <Layers size={14}/></button></div></div>
             <div className="domain-filter"><Globe size={14}/><input value={domainFilter} onChange={e=>setDomainFilter(e.target.value)} placeholder="사이트 필터 (예: namu.wiki, wikipedia.org)"/>{domainFilter&&<button onClick={()=>setDomainFilter("")}>초기화</button>}</div>
             <div className="result-refine"><Search size={14}/><input value={resultFilter} onChange={e=>setResultFilter(e.target.value)} placeholder="현재 결과 안에서 다시 찾기"/>{resultFilter&&<button onClick={()=>setResultFilter("")}>지우기</button>}</div>
-            <div className="tool-row"><button className="export-results-button" onClick={exportResults} disabled={!visibleResults.length}><ArrowUpRight size={13}/> CSV 내보내기</button><label><Clock3 size={14}/> 기간 <select value={dateRange} onChange={e=>setDateRange(e.target.value)}><option value="all">전체 기간</option><option value="7">최근 7일</option><option value="30">최근 30일</option><option value="365">최근 1년</option></select></label><label><SlidersHorizontal size={14}/> 정렬 <select value={sortMode} onChange={e=>setSortMode(e.target.value)}><option value="relevance">관련도순</option><option value="latest">최신순</option></select></label><label className="toggle-tool"><input type="checkbox" checked={hideDuplicates} onChange={e=>setHideDuplicates(e.target.checked)}/> 중복 숨기기</label><label className="toggle-tool"><input type="checkbox" checked={compactView} onChange={e=>setCompactView(e.target.checked)}/> 간결하게</label></div>
+            <div className="tool-row"><button className="export-results-button" onClick={exportResults} disabled={!visibleResults.length}><ArrowUpRight size={13}/> CSV 내보내기</button><button className="export-results-button" onClick={exportResearchReport} disabled={!aiSummary?.answer && !comparison?.answer && !Object.keys(credibilityByUrl).length}><Sparkles size={13}/> AI 보고서 저장</button><label><Clock3 size={14}/> 기간 <select value={dateRange} onChange={e=>setDateRange(e.target.value)}><option value="all">전체 기간</option><option value="7">최근 7일</option><option value="30">최근 30일</option><option value="365">최근 1년</option></select></label><label><SlidersHorizontal size={14}/> 정렬 <select value={sortMode} onChange={e=>setSortMode(e.target.value)}><option value="relevance">관련도순</option><option value="latest">최신순</option></select></label><label className="toggle-tool"><input type="checkbox" checked={hideDuplicates} onChange={e=>setHideDuplicates(e.target.checked)}/> 중복 숨기기</label><label className="toggle-tool"><input type="checkbox" checked={compactView} onChange={e=>setCompactView(e.target.checked)}/> 간결하게</label></div>
             {activeTab==="all" && <div className="source-filters">{[["all","전체"],["web","웹"],["news","뉴스"],["videos","동영상"],["wiki","백과사전"]].map(([id,label])=><button key={id} className={sourceFilter===id?"selected":""} onClick={()=>setSourceFilter(id)}>{label}</button>)}</div>}
             {correctedQuery && <div className="spelling-suggestion">혹시 <button onClick={()=>search(correctedQuery,activeTab)}>{correctedQuery}</button>을(를) 찾으셨나요?</div>}
             {relatedTerms.length>0 && <div className="related-searches"><span><Sparkles size={14}/> 연관 검색어</span>{relatedTerms.map(w=><button key={w} onClick={()=>search(query+" "+w,activeTab)}>{w}<ArrowUpRight size={12}/></button>)}</div>}
