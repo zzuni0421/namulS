@@ -57,6 +57,9 @@ function App() {
   const [previewId, setPreviewId] = useState("");
   const [resultFilter, setResultFilter] = useState("");
   const [copiedId, setCopiedId] = useState("");
+  const [aiSummary, setAiSummary] = useState(null);
+  const [summaryLoading, setSummaryLoading] = useState(false);
+  const [summaryError, setSummaryError] = useState("");
 
   useEffect(() => {
     const onKeyDown = event => {
@@ -152,6 +155,8 @@ function App() {
     setError("");
     setPanel("");
     setResults([]);
+    setAiSummary(null);
+    setSummaryError("");
     setPage(nextPage);
     setHasMore(false);
     setHistory(current => [term, ...current.filter(item => item.toLowerCase() !== term.toLowerCase())].slice(0, 20));
@@ -274,6 +279,21 @@ function App() {
     return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString("ko-KR");
   }
 
+  async function generateSummary() {
+    if (!results.length || summaryLoading) return;
+    setSummaryLoading(true);
+    setSummaryError("");
+    setAiSummary(null);
+    try {
+      const sources = uniqueResults(results).slice(0, 8).map(item => ({ title: item.title, description: item.description, url: item.url, source: item.source || item.kind || "웹" }));
+      const response = await fetch("/api/summary", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query, sources }) });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "AI 요약을 생성하지 못했습니다.");
+      setAiSummary(data);
+    } catch (err) { setSummaryError(err.message || "AI 요약 중 문제가 발생했습니다."); }
+    finally { setSummaryLoading(false); }
+  }
+
   async function copyResultLink(item) {
     try { await navigator.clipboard.writeText(item.url); setCopiedId(String(item.id)); window.setTimeout(() => setCopiedId(""), 1600); }
     catch { setError("링크를 복사하지 못했습니다. 브라우저의 주소창에서 복사해 주세요."); }
@@ -380,7 +400,7 @@ function App() {
             <span className="result-label">{loading ? "검색 중" : results.length ? `${visibleResults.length}개의 결과` : "검색 결과"}</span>
           </div>
 
-          {!loading && results.length>0 && <div className="discovery-tools">
+          {!loading && results.length>0 && <div className="discovery-tools">\n            <div className="ai-summary-action"><div><strong><Sparkles size={15}/> AI 검색 요약</strong><span>검색 결과 최대 8개의 제목과 설명을 비교해 답변합니다.</span></div><button onClick={generateSummary} disabled={summaryLoading}>{summaryLoading?"분석 중...":aiSummary?"다시 요약":"AI로 요약하기"} <ArrowRight size={14}/></button></div>
             <div className="domain-filter"><Globe size={14}/><input value={domainFilter} onChange={e=>setDomainFilter(e.target.value)} placeholder="사이트 필터 (예: namu.wiki, wikipedia.org)"/>{domainFilter&&<button onClick={()=>setDomainFilter("")}>초기화</button>}</div>
             <div className="result-refine"><Search size={14}/><input value={resultFilter} onChange={e=>setResultFilter(e.target.value)} placeholder="현재 결과 안에서 다시 찾기"/>{resultFilter&&<button onClick={()=>setResultFilter("")}>지우기</button>}</div>
             <div className="tool-row"><label><SlidersHorizontal size={14}/> 정렬 <select value={sortMode} onChange={e=>setSortMode(e.target.value)}><option value="relevance">관련도순</option><option value="latest">최신순</option></select></label><label className="toggle-tool"><input type="checkbox" checked={hideDuplicates} onChange={e=>setHideDuplicates(e.target.checked)}/> 중복 숨기기</label><label className="toggle-tool"><input type="checkbox" checked={compactView} onChange={e=>setCompactView(e.target.checked)}/> 간결하게</label></div>
@@ -388,7 +408,7 @@ function App() {
             {correctedQuery && <div className="spelling-suggestion">혹시 <button onClick={()=>search(correctedQuery,activeTab)}>{correctedQuery}</button>을(를) 찾으셨나요?</div>}
             {relatedTerms.length>0 && <div className="related-searches"><span><Sparkles size={14}/> 연관 검색어</span>{relatedTerms.map(w=><button key={w} onClick={()=>search(query+" "+w,activeTab)}>{w}<ArrowUpRight size={12}/></button>)}</div>}
           </div>}
-          {loading && <div className="loading-state"><span className="loader" /><p>더 나은 결과를 찾고 있어요.</p></div>}
+          {summaryError && <div className="summary-error">{summaryError}</div>}\n          {aiSummary && <section className="ai-summary-card"><div className="ai-summary-heading"><span><Sparkles size={17}/> namulS AI 요약</span><button onClick={()=>setAiSummary(null)} aria-label="요약 닫기"><X size={16}/></button></div><div className="ai-summary-text">{aiSummary.answer}</div><div className="ai-summary-sources"><strong>참고한 검색 결과</strong>{aiSummary.sources.map(source=><a key={source.number} href={source.url} target="_blank" rel="noreferrer"><span>[{source.number}]</span> {source.title}<ExternalLink size={12}/></a>)}</div><p className="ai-summary-note">검색 결과의 제목과 설명을 바탕으로 생성한 요약입니다. 원문 전체를 검토한 답변이 아니므로 중요한 정보는 출처에서 확인하세요.</p></section>}\n          {loading && <div className="loading-state"><span className="loader" /><p>더 나은 결과를 찾고 있어요.</p></div>}
           {!loading && error && <div className="empty-state"><div className="empty-icon"><Search size={22} /></div><h3>결과를 찾지 못했어요</h3><p>{error}</p></div>}
 
           {!loading && visibleResults.length > 0 && activeTab === "images" && (
