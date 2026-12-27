@@ -33,6 +33,86 @@ function readStore(key, fallback) {
   }
 }
 
+function renderInlineMarkdown(text, keyPrefix = "md") {
+  const pattern = /(\*\*[^*]+\*\*|__[^_]+__|\*[^*]+\*|_[^_]+_|\x60[^\x60]+\x60|\[[^\]]+\]\(https?:\/\/[^\s)]+\))/g;
+  const parts = String(text).split(pattern);
+  return parts.map((part, index) => {
+    if (!part) return null;
+    const key = keyPrefix + "-" + index;
+    if ((part.startsWith("**") && part.endsWith("**")) || (part.startsWith("__") && part.endsWith("__"))) return <strong key={key}>{part.slice(2, -2)}</strong>;
+    if ((part.startsWith("*") && part.endsWith("*")) || (part.startsWith("_") && part.endsWith("_"))) return <em key={key}>{part.slice(1, -1)}</em>;
+    if (part.startsWith("`") && part.endsWith("`")) return <code key={key}>{part.slice(1, -1)}</code>;
+    const link = part.match(/^\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/);
+    if (link) return <a key={key} href={link[2]} target="_blank" rel="noreferrer">{link[1]}</a>;
+    return part;
+  });
+}
+
+function MarkdownAnswer({ content }) {
+  const lines = String(content || "").replace(/\r/g, "").split("\n");
+  const blocks = [];
+  let paragraph = [];
+  let list = [];
+  let listType = "";
+  let code = [];
+  let inCode = false;
+
+  const flushParagraph = () => {
+    if (paragraph.length) {
+      blocks.push({ type: "p", lines: paragraph });
+      paragraph = [];
+    }
+  };
+  const flushList = () => {
+    if (list.length) {
+      blocks.push({ type: listType, items: list });
+      list = [];
+      listType = "";
+    }
+  };
+
+  lines.forEach(line => {
+    if (line.trim().startsWith("```")) {
+      flushParagraph(); flushList();
+      if (inCode) { blocks.push({ type: "code", text: code.join("\n") }); code = []; inCode = false; }
+      else inCode = true;
+      return;
+    }
+    if (inCode) { code.push(line); return; }
+    const trimmed = line.trim();
+    if (!trimmed) { flushParagraph(); flushList(); return; }
+    const heading = trimmed.match(/^(#{1,4})\s+(.+)$/);
+    if (heading) { flushParagraph(); flushList(); blocks.push({ type: "h" + heading[1].length, text: heading[2] }); return; }
+    const bullet = trimmed.match(/^[-*+]\s+(.+)$/);
+    const numbered = trimmed.match(/^\d+[.)]\s+(.+)$/);
+    if (bullet || numbered) {
+      flushParagraph();
+      const type = bullet ? "ul" : "ol";
+      if (listType && listType !== type) flushList();
+      listType = type;
+      list.push(bullet ? bullet[1] : numbered[1]);
+      return;
+    }
+    const quote = trimmed.match(/^>\s?(.*)$/);
+    if (quote) { flushParagraph(); flushList(); blocks.push({ type: "quote", text: quote[1] }); return; }
+    if (/^---+$/.test(trimmed)) { flushParagraph(); flushList(); blocks.push({ type: "hr" }); return; }
+    flushList();
+    paragraph.push(trimmed);
+  });
+  flushParagraph(); flushList();
+  if (inCode && code.length) blocks.push({ type: "code", text: code.join("\n") });
+
+  return <div className="markdown-answer">{blocks.map((block, index) => {
+    const key = "block-" + index;
+    if (block.type === "p") return <p key={key}>{block.lines.map((line, i) => <React.Fragment key={i}>{i > 0 && <br />}{renderInlineMarkdown(line, key + "-" + i)}</React.Fragment>)}</p>;
+    if (/^h[1-4]$/.test(block.type)) { const Tag = block.type; return <Tag key={key}>{renderInlineMarkdown(block.text, key)}</Tag>; }
+    if (block.type === "ul" || block.type === "ol") { const Tag = block.type; return <Tag key={key}>{block.items.map((item, i) => <li key={i}>{renderInlineMarkdown(item, key + "-" + i)}</li>)}</Tag>; }
+    if (block.type === "quote") return <blockquote key={key}>{renderInlineMarkdown(block.text, key)}</blockquote>;
+    if (block.type === "code") return <pre key={key}><code>{block.text}</code></pre>;
+    return <hr key={key} />;
+  })}</div>;
+}
+
 function App() {
   const [query, setQuery] = useState("");
   const [activeTab, setActiveTab] = useState("web");
@@ -408,7 +488,7 @@ function App() {
             {correctedQuery && <div className="spelling-suggestion">혹시 <button onClick={()=>search(correctedQuery,activeTab)}>{correctedQuery}</button>을(를) 찾으셨나요?</div>}
             {relatedTerms.length>0 && <div className="related-searches"><span><Sparkles size={14}/> 연관 검색어</span>{relatedTerms.map(w=><button key={w} onClick={()=>search(query+" "+w,activeTab)}>{w}<ArrowUpRight size={12}/></button>)}</div>}
           </div>}
-          {summaryError && <div className="summary-error">{summaryError}</div>}\n          {aiSummary && <section className="ai-summary-card"><div className="ai-summary-heading"><span><Sparkles size={17}/> namulS AI 요약</span><button onClick={()=>setAiSummary(null)} aria-label="요약 닫기"><X size={16}/></button></div><div className="ai-summary-text">{aiSummary.answer}</div><div className="ai-summary-sources"><strong>참고한 검색 결과</strong>{aiSummary.sources.map(source=><a key={source.number} href={source.url} target="_blank" rel="noreferrer"><span>[{source.number}]</span> {source.title}<ExternalLink size={12}/></a>)}</div><p className="ai-summary-note">검색 결과의 제목과 설명을 바탕으로 생성한 요약입니다. 원문 전체를 검토한 답변이 아니므로 중요한 정보는 출처에서 확인하세요.</p></section>}\n          {loading && <div className="loading-state"><span className="loader" /><p>더 나은 결과를 찾고 있어요.</p></div>}
+          {summaryError && <div className="summary-error">{summaryError}</div>}\n          {aiSummary && <section className="ai-summary-card"><div className="ai-summary-heading"><span><Sparkles size={17}/> namulS AI 요약</span><button onClick={()=>setAiSummary(null)} aria-label="요약 닫기"><X size={16}/></button></div><div className="ai-summary-text"><MarkdownAnswer content={aiSummary.answer} /></div><div className="ai-summary-sources"><strong>참고한 검색 결과</strong>{aiSummary.sources.map(source=><a key={source.number} href={source.url} target="_blank" rel="noreferrer"><span>[{source.number}]</span> {source.title}<ExternalLink size={12}/></a>)}</div><p className="ai-summary-note">검색 결과의 제목과 설명을 바탕으로 생성한 요약입니다. 원문 전체를 검토한 답변이 아니므로 중요한 정보는 출처에서 확인하세요.</p></section>}\n          {loading && <div className="loading-state"><span className="loader" /><p>더 나은 결과를 찾고 있어요.</p></div>}
           {!loading && error && <div className="empty-state"><div className="empty-icon"><Search size={22} /></div><h3>결과를 찾지 못했어요</h3><p>{error}</p></div>}
 
           {!loading && visibleResults.length > 0 && activeTab === "images" && (
