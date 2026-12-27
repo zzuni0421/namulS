@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  ArrowDownLeft, ArrowRight, Bookmark, Clock3, Command, ExternalLink, Eye, Globe,
+  ArrowDownLeft, ArrowRight, Bookmark, Clock3, Command, Copy, Check, ExternalLink, Eye, Globe,
   Globe2, Image as ImageIcon, MapPin, Menu, Moon, Newspaper, Search, Settings, Sun, Trash2, X, Youtube, Layers, SlidersHorizontal, Sparkles, ArrowUpRight
 } from "lucide-react";
 import brandMark from "./assets/namuls-mark.svg";
@@ -55,6 +55,17 @@ function App() {
   const [hideDuplicates, setHideDuplicates] = useState(true);
   const [domainFilter, setDomainFilter] = useState("");
   const [previewId, setPreviewId] = useState("");
+  const [resultFilter, setResultFilter] = useState("");
+  const [copiedId, setCopiedId] = useState("");
+
+  useEffect(() => {
+    const onKeyDown = event => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") { event.preventDefault(); document.querySelector(".search-box input")?.focus(); }
+      if (event.key === "Escape") { setFocused(false); setPanel(""); document.activeElement?.blur?.(); }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -129,7 +140,7 @@ function App() {
   }
   function uniqueResults(items) { const seen=new Set(); return items.filter(x=>{const k=String(x.url||x.title||x.id).toLowerCase().replace(/^https?:\/\//,"").replace(/www\./,"").replace(/\/$/,"");if(seen.has(k))return false;seen.add(k);return true;}); }
   const relatedTerms=useMemo(()=>{const base=new Set(words(query)),counts=new Map();results.slice(0,24).forEach(x=>words(x.title+" "+(x.description||"").slice(0,100)).forEach(w=>{if(!base.has(w))counts.set(w,(counts.get(w)||0)+1)}));return [...counts].sort((a,b)=>b[1]-a[1]).slice(0,7).map(([w])=>w)},[results,query]);
-  const visibleResults=useMemo(()=>{let list=hideDuplicates?uniqueResults(results):[...results];if(activeTab==="all"&&sourceFilter!=="all")list=list.filter(x=>x.kind===sourceFilter);if(domainFilter.trim())list=list.filter(x=>{try{return new URL(x.url).hostname.toLowerCase().includes(domainFilter.trim().toLowerCase().replace(/^@/,""))}catch{return false}});return sortMode==="latest"?list.sort((a,b)=>new Date(b.date||b.publishedAt||0).getTime()-new Date(a.date||a.publishedAt||0).getTime()):activeTab==="all"?list:list.sort((a,b)=>(b.score||0)-(a.score||0))},[results,activeTab,sourceFilter,sortMode,hideDuplicates,domainFilter]);
+  const visibleResults=useMemo(()=>{let list=hideDuplicates?uniqueResults(results):[...results];if(activeTab==="all"&&sourceFilter!=="all")list=list.filter(x=>x.kind===sourceFilter);if(domainFilter.trim())list=list.filter(x=>{try{return new URL(x.url).hostname.toLowerCase().includes(domainFilter.trim().toLowerCase().replace(/^@/,""))}catch{return false}});if(resultFilter.trim()){const term=resultFilter.trim().toLowerCase();list=list.filter(x=>(x.title+" "+(x.description||"")+" "+(x.source||"")).toLowerCase().includes(term));}return sortMode==="latest"?list.sort((a,b)=>new Date(b.date||b.publishedAt||0).getTime()-new Date(a.date||a.publishedAt||0).getTime()):activeTab==="all"?list:list.sort((a,b)=>(b.score||0)-(a.score||0))},[results,activeTab,sourceFilter,sortMode,hideDuplicates,domainFilter,resultFilter]);
 
   async function search(nextQuery = query, nextTab = activeTab, nextPage = 0) {
     const term = nextQuery.trim();
@@ -263,6 +274,11 @@ function App() {
     return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString("ko-KR");
   }
 
+  async function copyResultLink(item) {
+    try { await navigator.clipboard.writeText(item.url); setCopiedId(String(item.id)); window.setTimeout(() => setCopiedId(""), 1600); }
+    catch { setError("링크를 복사하지 못했습니다. 브라우저의 주소창에서 복사해 주세요."); }
+  }
+
   function toggleSaved(item) {
     setSaved(current => current.some(entry => entry.id === item.id)
       ? current.filter(entry => entry.id !== item.id)
@@ -366,6 +382,7 @@ function App() {
 
           {!loading && results.length>0 && <div className="discovery-tools">
             <div className="domain-filter"><Globe size={14}/><input value={domainFilter} onChange={e=>setDomainFilter(e.target.value)} placeholder="사이트 필터 (예: namu.wiki, wikipedia.org)"/>{domainFilter&&<button onClick={()=>setDomainFilter("")}>초기화</button>}</div>
+            <div className="result-refine"><Search size={14}/><input value={resultFilter} onChange={e=>setResultFilter(e.target.value)} placeholder="현재 결과 안에서 다시 찾기"/>{resultFilter&&<button onClick={()=>setResultFilter("")}>지우기</button>}</div>
             <div className="tool-row"><label><SlidersHorizontal size={14}/> 정렬 <select value={sortMode} onChange={e=>setSortMode(e.target.value)}><option value="relevance">관련도순</option><option value="latest">최신순</option></select></label><label className="toggle-tool"><input type="checkbox" checked={hideDuplicates} onChange={e=>setHideDuplicates(e.target.checked)}/> 중복 숨기기</label><label className="toggle-tool"><input type="checkbox" checked={compactView} onChange={e=>setCompactView(e.target.checked)}/> 간결하게</label></div>
             {activeTab==="all" && <div className="source-filters">{[["all","전체"],["web","웹"],["news","뉴스"],["videos","동영상"],["wiki","백과사전"]].map(([id,label])=><button key={id} className={sourceFilter===id?"selected":""} onClick={()=>setSourceFilter(id)}>{label}</button>)}</div>}
             {correctedQuery && <div className="spelling-suggestion">혹시 <button onClick={()=>search(correctedQuery,activeTab)}>{correctedQuery}</button>을(를) 찾으셨나요?</div>}
@@ -394,7 +411,8 @@ function App() {
                   <a className="result-title" href={item.url} target={openNewTab ? "_blank" : "_self"} rel="noreferrer">{item.title}<ExternalLink size={14} /></a>
                   <p>{item.description}</p>
                   <span className="result-url">{item.url}</span>
-                  <button className="preview-toggle" onClick={()=>setPreviewId(previewId===item.id?"":item.id)}><Eye size={13}/>{previewId===item.id?"미리보기 닫기":"내용 미리보기"}</button>
+                  <div className="result-actions"><button className="preview-toggle" onClick={()=>setPreviewId(previewId===item.id?"":item.id)}><Eye size={13}/>{previewId===item.id?"미리보기 닫기":"내용 미리보기"}</button>
+                  <button className="preview-toggle" onClick={()=>copyResultLink(item)}>{copiedId===String(item.id)?<Check size={13}/>:<Copy size={13}/ >}{copiedId===String(item.id)?"복사됨":"링크 복사"}</button></div>
                   {previewId===item.id && <div className="result-preview"><strong>{item.title}</strong><p>{item.description || "제공된 요약이 없습니다. 원문 사이트에서 확인해 주세요."}</p><a href={item.url} target="_blank" rel="noreferrer">원문 열기 <ExternalLink size={12}/></a></div>}
                 </div>
                 <button className={isSaved(item) ? "save-button saved" : "save-button"} onClick={() => toggleSaved(item)} aria-label="즐겨찾기"><Bookmark size={17} fill={isSaved(item) ? "currentColor" : "none"} /></button>
@@ -414,7 +432,7 @@ function App() {
               <button disabled={!hasMore || loading} onClick={() => search(query, "web", page + 1)}>다음</button>
             </div>
           )}
-          <div className="source-note">관련도 점수는 검색어와 제목·설명 간 일치도를 계산한 참고 지표입니다. 원문과 정확성은 제공 사이트에서 확인해 주세요.</div>
+          <div className="source-note">Ctrl/⌘ + K를 누르면 언제든 검색창으로 이동합니다. · 관련도 점수는 검색어와 제목·설명 간 일치도를 계산한 참고 지표입니다. 원문과 정확성은 제공 사이트에서 확인해 주세요.</div>
         </section>
       )}
 
