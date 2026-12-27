@@ -146,6 +146,8 @@ function App() {
   const [followupLoading, setFollowupLoading] = useState(false);
   const [summaryCopied, setSummaryCopied] = useState(false);
   const [summaryFeedback, setSummaryFeedback] = useState("");
+  const [comparison, setComparison] = useState(null);
+  const [comparisonLoading, setComparisonLoading] = useState(false);
   const [trending, setTrending] = useState([]);
   const [trendingLoading, setTrendingLoading] = useState(false);
   const [trendingError, setTrendingError] = useState("");
@@ -300,6 +302,7 @@ function App() {
     setPanel("");
     setResults([]);
     setAiSummary(null);
+    setComparison(null);
     setSummaryFeedback("");
     setFollowupMessages([]);
     setFollowupInput("");
@@ -441,6 +444,21 @@ function App() {
       setFollowupMessages([]);
     } catch (err) { setSummaryError(err.message || "AI 요약 중 문제가 발생했습니다."); }
     finally { setSummaryLoading(false); }
+  }
+
+  async function compareSources() {
+    if (!results.length || comparisonLoading) return;
+    setComparisonLoading(true);
+    setSummaryError("");
+    setComparison(null);
+    try {
+      const sources = uniqueResults(results).slice(0, 8).map(item => ({ title:item.title, description:item.description, url:item.url, source:item.source || item.kind || "웹" }));
+      const response = await fetch("/api/summary", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:"compare",query,sources})});
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "출처 비교를 완료하지 못했습니다.");
+      setComparison(data);
+    } catch (err) { setSummaryError(err.message || "출처 비교 중 문제가 발생했습니다."); }
+    finally { setComparisonLoading(false); }
   }
 
   async function copyAiAnswer() {
@@ -595,7 +613,7 @@ function App() {
           </div>
 
           {!loading && results.length>0 && <div className="discovery-tools">
-            <div className="ai-summary-action"><div><strong><Sparkles size={15}/> AI 검색 요약</strong><span>검색 결과 최대 8개의 제목과 설명을 비교해 답변합니다.</span></div><button onClick={generateSummary} disabled={summaryLoading}>{summaryLoading?"분석 중...":aiSummary?"다시 요약":"AI로 요약하기"} <ArrowRight size={14}/></button></div>
+            <div className="ai-summary-action"><div><strong><Sparkles size={15}/> AI 검색 분석</strong><span>검색 결과를 요약하거나 출처별 공통점과 차이점을 비교합니다.</span></div><div className="ai-analysis-buttons"><button onClick={generateSummary} disabled={summaryLoading}>{summaryLoading?"분석 중...":aiSummary?"다시 요약":"AI 요약"} <ArrowRight size={14}/></button><button className="compare-sources-button" onClick={compareSources} disabled={comparisonLoading}>{comparisonLoading?"비교 중...":comparison?"다시 비교":"출처 비교"} <Layers size={14}/></button></div></div>
             <div className="domain-filter"><Globe size={14}/><input value={domainFilter} onChange={e=>setDomainFilter(e.target.value)} placeholder="사이트 필터 (예: namu.wiki, wikipedia.org)"/>{domainFilter&&<button onClick={()=>setDomainFilter("")}>초기화</button>}</div>
             <div className="result-refine"><Search size={14}/><input value={resultFilter} onChange={e=>setResultFilter(e.target.value)} placeholder="현재 결과 안에서 다시 찾기"/>{resultFilter&&<button onClick={()=>setResultFilter("")}>지우기</button>}</div>
             <div className="tool-row"><button className="export-results-button" onClick={exportResults} disabled={!visibleResults.length}><ArrowUpRight size={13}/> CSV 내보내기</button><label><Clock3 size={14}/> 기간 <select value={dateRange} onChange={e=>setDateRange(e.target.value)}><option value="all">전체 기간</option><option value="7">최근 7일</option><option value="30">최근 30일</option><option value="365">최근 1년</option></select></label><label><SlidersHorizontal size={14}/> 정렬 <select value={sortMode} onChange={e=>setSortMode(e.target.value)}><option value="relevance">관련도순</option><option value="latest">최신순</option></select></label><label className="toggle-tool"><input type="checkbox" checked={hideDuplicates} onChange={e=>setHideDuplicates(e.target.checked)}/> 중복 숨기기</label><label className="toggle-tool"><input type="checkbox" checked={compactView} onChange={e=>setCompactView(e.target.checked)}/> 간결하게</label></div>
@@ -603,6 +621,7 @@ function App() {
             {correctedQuery && <div className="spelling-suggestion">혹시 <button onClick={()=>search(correctedQuery,activeTab)}>{correctedQuery}</button>을(를) 찾으셨나요?</div>}
             {relatedTerms.length>0 && <div className="related-searches"><span><Sparkles size={14}/> 연관 검색어</span>{relatedTerms.map(w=><button key={w} onClick={()=>search(query+" "+w,activeTab)}>{w}<ArrowUpRight size={12}/></button>)}</div>}
           </div>}
+          {comparison && <section className="comparison-card"><div className="comparison-heading"><span><Layers size={16}/> 출처 간 공통점과 차이</span><button onClick={()=>setComparison(null)} aria-label="비교 닫기"><X size={15}/></button></div><div className="comparison-text"><MarkdownAnswer content={comparison.answer}/></div><div className="comparison-sources"><strong>비교에 사용한 자료</strong>{(comparison.sources||[]).map(source=><a key={source.number} href={source.url} target="_blank" rel="noreferrer"><span>[{source.number}]</span> {source.title}<ExternalLink size={12}/></a>)}</div><p className="ai-summary-note">검색 결과의 제목과 설명을 바탕으로 비교한 내용입니다. 원문을 확인해 중요한 사실을 검증하세요.</p></section>}
           {summaryError && <div className="summary-error">{summaryError}</div>}
           {aiSummary && <section className="ai-summary-card"><div className="ai-summary-heading"><span><Sparkles size={17}/> namulS AI 요약</span><div className="ai-summary-heading-actions"><button onClick={copyAiAnswer} aria-label="답변 복사">{summaryCopied?<Check size={15}/>:<Copy size={15}/>}<span>{summaryCopied?"복사됨":"복사"}</span></button><button onClick={()=>setAiSummary(null)} aria-label="요약 닫기"><X size={16}/></button></div></div><div className="ai-summary-text"><MarkdownAnswer content={aiSummary.answer} /></div>{followupMessages.length>0 && <div className="followup-thread">{followupMessages.map((message,index)=><div className={message.role==="user"?"followup-message user-message":"followup-message ai-message"} key={index}><span>{message.role==="user"?"나":"namulS AI"}</span><MarkdownAnswer content={message.content}/></div>)}</div>}<div className="followup-suggestions"><span>추천 질문</span>{["핵심만 세 줄로 정리해 줘","초등학생도 이해하기 쉽게 설명해 줘","장점과 단점을 비교해 줘"].map(question=><button type="button" key={question} onClick={()=>setFollowupInput(question)}>{question}</button>)}</div><form className="followup-form" onSubmit={askFollowup}><input value={followupInput} onChange={e=>setFollowupInput(e.target.value)} placeholder="이 답변에 대해 더 질문해 보세요" maxLength={500}/><button type="submit" disabled={!followupInput.trim()||followupLoading}>{followupLoading?"답변 중...":"질문하기"} <ArrowRight size={14}/></button></form><div className="ai-summary-sources"><strong>참고한 검색 결과</strong>{aiSummary.sources.map(source=><a key={source.number} href={source.url} target="_blank" rel="noreferrer"><span>[{source.number}]</span> {source.title}<ExternalLink size={12}/></a>)}</div><div className="ai-feedback"><span>{summaryFeedback ? "의견을 보내줘서 고마워요!" : "이 AI 답변이 도움이 되었나요?"}</span><button className={summaryFeedback==="up"?"selected":""} onClick={()=>setSummaryFeedback("up")} disabled={!!summaryFeedback} aria-label="도움이 됐어요">👍 도움돼요</button><button className={summaryFeedback==="down"?"selected":""} onClick={()=>setSummaryFeedback("down")} disabled={!!summaryFeedback} aria-label="아쉬워요">👎 아쉬워요</button></div><p className="ai-summary-note">검색 결과의 제목과 설명을 바탕으로 생성한 요약입니다. 원문 전체를 검토한 답변이 아니므로 중요한 정보는 출처에서 확인하세요.</p></section>}
           {loading && <div className="loading-state"><span className="loader" /><p>더 나은 결과를 찾고 있어요.</p></div>}
