@@ -357,3 +357,8 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 
 /* Search autocomplete polish */
 .suggestion-label{padding:7px 11px 5px;color:var(--muted);font-size:10px;letter-spacing:.01em}.suggestion-popover button.active-suggestion{background:var(--glass);color:var(--text)}.suggestion-popover button:focus-visible{outline:2px solid var(--blue-dark);outline-offset:-2px}
+
+
+/* Transparent search-result quality signals */
+.result-quality{display:flex;align-items:center;flex-wrap:wrap;gap:5px;margin:6px 0 8px;color:var(--muted);font-size:9px;line-height:1.5}.result-quality>span:first-child{margin-right:3px}.quality-signal{display:inline-flex;align-items:center;padding:2px 6px;border:1px solid var(--line);border-radius:999px;color:var(--muted);background:var(--glass);font-size:9px}.quality-signal[title*="정부"]{color:var(--blue-dark);border-color:rgba(99,135,232,.3);background:rgba(99,135,232,.07)}
+@media(max-width:600px){.result-quality{gap:4px}.result-quality>span:first-child{width:100%}}
