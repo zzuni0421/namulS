@@ -192,6 +192,19 @@ function App() {
     const pool=[...history,"나무위키","대한민국","인공지능","날씨","환율","우주 탐사","로블록스","유튜브","네이버"];
     return [...new Set(pool)].filter(x=>x.toLowerCase().includes(q)&&x.toLowerCase()!==q).slice(0,6);
   },[query,history]);
+  const autocompleteItems = useMemo(() => {
+    const q=query.trim().toLowerCase();
+    if(!q) return [];
+    const pool=[...history,"나무위키","대한민국","인공지능","날씨","환율","우주 탐사","로블록스","유튜브","네이버"];
+    return [...new Set(pool)].filter(x=>x.toLowerCase().includes(q)&&x.toLowerCase()!==q).slice(0,7);
+  },[query,history]);
+  const [autocompleteIndex,setAutocompleteIndex] = useState(-1);
+  function handleSearchKeyDown(event) {
+    if(!focused || !autocompleteItems.length) return;
+    if(event.key==="ArrowDown"){event.preventDefault();setAutocompleteIndex(i=>(i+1)%autocompleteItems.length);}
+    else if(event.key==="ArrowUp"){event.preventDefault();setAutocompleteIndex(i=>(i<=0?autocompleteItems.length-1:i-1));}
+    else if(event.key==="Enter" && autocompleteIndex>=0){event.preventDefault();setFocused(false);setAutocompleteIndex(-1);search(autocompleteItems[autocompleteIndex],activeTab);}
+  }
   const correctedQuery = useMemo(() => {
     const fixes={"나무위키이":"나무위키","나무위기":"나무위키","대하민국":"대한민국","인공지능ㅇ":"인공지능","로블록수":"로블록스","유투브":"유튜브"};
     return fixes[query.trim()] || "";
@@ -499,9 +512,10 @@ function App() {
             <Search className="search-symbol" size={21} strokeWidth={1.8} />
             <input
               value={query}
-              onChange={event => setQuery(event.target.value)}
+              onChange={event => {setQuery(event.target.value);setAutocompleteIndex(-1);}}
+              onKeyDown={handleSearchKeyDown}
               onFocus={() => setFocused(true)}
-              onBlur={() => setFocused(false)}
+              onBlur={() => {setFocused(false);setAutocompleteIndex(-1);}}
               placeholder="무엇이든 검색해 보세요"
               aria-label="검색어"
             />
@@ -510,18 +524,14 @@ function App() {
               <span>검색</span><ArrowRight size={17} />
             </button>
           </form>
-          {focused && query.trim().length > 0 && suggestions.filter(item => item.toLowerCase().includes(query.toLowerCase()) && item.toLowerCase() !== query.toLowerCase()).length > 0 && (
-            <div className="suggestion-popover">
-              {suggestions.filter(item => item.toLowerCase().includes(query.toLowerCase()) && item.toLowerCase() !== query.toLowerCase()).slice(0, 5).map(item => (
-                <button key={item} type="button" onMouseDown={event => event.preventDefault()} onClick={() => { setFocused(false); search(item, activeTab); }}>
-                  <Clock3 size={14} /><span>{item}</span><ArrowDownLeft size={14} />
+          {focused && autocompleteItems.length > 0 && (
+            <div className="suggestion-popover" role="listbox" aria-label="검색어 자동완성">
+              <div className="suggestion-label">검색어 추천 · ↑↓ 이동 / Enter 선택</div>
+              {autocompleteItems.map((item,index)=>(
+                <button key={item} type="button" role="option" aria-selected={autocompleteIndex===index} className={autocompleteIndex===index?"active-suggestion":""} onMouseDown={event=>event.preventDefault()} onMouseEnter={()=>setAutocompleteIndex(index)} onClick={()=>{setFocused(false);setAutocompleteIndex(-1);search(item,activeTab);}}>
+                  <Search size={14}/><span>{item}</span><ArrowDownLeft size={14}/>
                 </button>
               ))}
-            </div>
-          )}
-          {focused && quickSuggestions.length > 0 && (
-            <div className="suggestion-popover">
-              {quickSuggestions.map(item=><button key={item} type="button" onMouseDown={e=>e.preventDefault()} onClick={()=>{setFocused(false);search(item,activeTab)}}><Search size={14}/><span>{item}</span><ArrowDownLeft size={14}/></button>)}
             </div>
           )}
           {!searched && (
