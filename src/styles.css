@@ -300,7 +300,25 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 .ai-summary-heading { display:flex; align-items:center; justify-content:space-between; padding-bottom:13px; border-bottom:1px solid var(--line); }
 .ai-summary-heading > span { display:flex; align-items:center; gap:8px; color:var(--blue-dark); font-size:12px; font-weight:800; }
 .ai-summary-heading button { display:grid; place-items:center; width:29px; height:29px; border:1px solid var(--line); border-radius:50%; color:var(--muted); background:transparent; cursor:pointer; }
-.ai-summary-text { padding:15px 0 10px; color:var(--text); font-size:13px; line-height:1.85; white-space:pre-wrap; overflow-wrap:anywhere; }
+.ai-summary-text { padding:15px 0 10px; color:var(--text); font-size:13px; line-height:1.85; overflow-wrap:anywhere; }
+.markdown-answer > :first-child { margin-top:0; }
+.markdown-answer > :last-child { margin-bottom:0; }
+.markdown-answer p { margin:0 0 12px; }
+.markdown-answer h1,.markdown-answer h2,.markdown-answer h3,.markdown-answer h4 { margin:18px 0 8px; color:var(--text); line-height:1.45; font-weight:800; }
+.markdown-answer h1 { font-size:19px; }
+.markdown-answer h2 { font-size:17px; }
+.markdown-answer h3 { font-size:15px; }
+.markdown-answer h4 { font-size:14px; }
+.markdown-answer strong { font-weight:800; color:var(--text); }
+.markdown-answer em { font-style:italic; }
+.markdown-answer ul,.markdown-answer ol { margin:7px 0 13px; padding-left:22px; }
+.markdown-answer li { margin:4px 0; padding-left:2px; }
+.markdown-answer blockquote { margin:12px 0; padding:9px 13px; border-left:3px solid var(--blue-dark); border-radius:0 8px 8px 0; color:var(--muted); background:var(--glass-strong); }
+.markdown-answer code { padding:2px 5px; border-radius:5px; color:var(--blue-dark); background:var(--glass-strong); font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:.92em; }
+.markdown-answer pre { overflow-x:auto; margin:12px 0; padding:12px; border:1px solid var(--line); border-radius:9px; background:var(--glass-strong); }
+.markdown-answer pre code { padding:0; color:var(--text); background:transparent; }
+.markdown-answer a { color:var(--blue-dark); text-decoration:underline; text-underline-offset:2px; }
+.markdown-answer hr { margin:14px 0; border:0; border-top:1px solid var(--line); }
 .ai-summary-sources { display:grid; gap:8px; padding-top:13px; border-top:1px solid var(--line); }
 .ai-summary-sources strong { color:var(--muted); font-size:10px; }
 .ai-summary-sources a { display:flex; align-items:center; gap:7px; min-width:0; color:var(--text); font-size:10px; text-decoration:none; }
