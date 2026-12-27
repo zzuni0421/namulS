@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  ArrowDownLeft, ArrowRight, Bookmark, Clock3, Command, Copy, Check, ExternalLink, Eye, Globe,
+  ArrowDownLeft, ArrowRight, Bookmark, Clock3, Command, Copy, Check, ExternalLink, Eye, Globe, Bot, Network, Compass, History, Plus,
   Globe2, Image as ImageIcon, MapPin, Menu, Moon, Newspaper, Search, Settings, Sun, Trash2, X, Youtube, Layers, SlidersHorizontal, Sparkles, ArrowUpRight
 } from "lucide-react";
 import brandMark from "./assets/namuls-mark.svg";
@@ -158,6 +158,13 @@ function App() {
   const [activeProjectId, setActiveProjectId] = useState("");
   const [projectName, setProjectName] = useState("");
   const [projectNote, setProjectNote] = useState("");
+  const [browserTabs, setBrowserTabs] = useState(() => readStore("namuls-browser-tabs-v1", []));
+  const [browserHistory, setBrowserHistory] = useState(() => readStore("namuls-browser-history-v1", []));
+  const [browserUrl, setBrowserUrl] = useState("");
+  const [agentGoal, setAgentGoal] = useState("");
+  const [agentLoading, setAgentLoading] = useState(false);
+  const [agentReport, setAgentReport] = useState("");
+  const [agentSources, setAgentSources] = useState([]);
 
 
   useEffect(() => {
@@ -197,6 +204,8 @@ function App() {
   useEffect(() => {
     localStorage.setItem("namuls-projects-v1", JSON.stringify(projects.slice(0, 30)));
   }, [projects]);
+  useEffect(() => { localStorage.setItem("namuls-browser-tabs-v1", JSON.stringify(browserTabs.slice(0, 20))); }, [browserTabs]);
+  useEffect(() => { localStorage.setItem("namuls-browser-history-v1", JSON.stringify(browserHistory.slice(0, 100))); }, [browserHistory]);
 
   const suggestions = useMemo(() => history.slice(0, 8), [history]);
   const quickSuggestions = useMemo(() => {
@@ -300,6 +309,18 @@ function App() {
   }
   function uniqueResults(items) { const seen=new Set(); return items.filter(x=>{const k=String(x.url||x.title||x.id).toLowerCase().replace(/^https?:\/\//,"").replace(/www\./,"").replace(/\/$/,"");if(seen.has(k))return false;seen.add(k);return true;}); }
   const relatedTerms=useMemo(()=>{const base=new Set(words(query)),counts=new Map();results.slice(0,24).forEach(x=>words(x.title+" "+(x.description||"").slice(0,100)).forEach(w=>{if(!base.has(w))counts.set(w,(counts.get(w)||0)+1)}));return [...counts].sort((a,b)=>b[1]-a[1]).slice(0,7).map(([w])=>w)},[results,query]);
+  const graphData = useMemo(() => {
+    const stop = new Set(["그리고","하지만","대한","관련","정보","검색","소개","에서","으로","하는","있다","위한","통해","대한민국","the","and","for","with"]);
+    const counts = new Map();
+    const docs = uniqueResults(results).slice(0, 35).map(item => [...new Set(words((item.title || "") + " " + (item.description || "").slice(0, 180)).filter(w => !stop.has(w)))].slice(0, 12));
+    docs.flat().forEach(word => counts.set(word, (counts.get(word) || 0) + 1));
+    const chosen = [...counts].sort((a,b) => b[1]-a[1]).slice(0, 14).map(([id,count]) => ({id,count}));
+    const ids = new Set(chosen.map(x=>x.id));
+    const edges = new Map();
+    docs.forEach(doc => { const terms=doc.filter(x=>ids.has(x)); for(let i=0;i<terms.length;i++) for(let j=i+1;j<terms.length;j++){const key=[terms[i],terms[j]].sort().join("|");edges.set(key,(edges.get(key)||0)+1);} });
+    const nodes = chosen.map((node,index) => { const angle=Math.PI*2*index/Math.max(chosen.length,1)-Math.PI/2; const radius=index===0?0:118+(index%3)*18; return {...node,x:230+Math.cos(angle)*radius,y:190+Math.sin(angle)*radius}; });
+    return {nodes,edges:[...edges].map(([key,weight])=>({from:key.split("|")[0],to:key.split("|")[1],weight})).filter(e=>e.weight>1)};
+  }, [results]);
   const visibleResults=useMemo(()=>{let list=hideDuplicates?uniqueResults(results):[...results];if(activeTab==="all"&&sourceFilter!=="all")list=list.filter(x=>x.kind===sourceFilter);if(domainFilter.trim())list=list.filter(x=>{try{return new URL(x.url).hostname.toLowerCase().includes(domainFilter.trim().toLowerCase().replace(/^@/,""))}catch{return false}});if(resultFilter.trim()){const term=resultFilter.trim().toLowerCase();list=list.filter(x=>(x.title+" "+(x.description||"")+" "+(x.source||"")).toLowerCase().includes(term));}if(dateRange!=="all"){const days=Number(dateRange);const cutoff=Date.now()-days*86400000;list=list.filter(x=>{let raw=String(x.date||x.publishedAt||"");if(/^\d{8}/.test(raw))raw=raw.slice(0,4)+"-"+raw.slice(4,6)+"-"+raw.slice(6,8);const stamp=Date.parse(raw);return Number.isFinite(stamp)&&stamp>=cutoff;});}return sortMode==="latest"?list.sort((a,b)=>new Date(b.date||b.publishedAt||0).getTime()-new Date(a.date||a.publishedAt||0).getTime()):activeTab==="all"?list:list.sort((a,b)=>(b.score||0)-(a.score||0))},[results,activeTab,sourceFilter,sortMode,hideDuplicates,domainFilter,resultFilter,dateRange]);
 
   async function search(nextQuery = query, nextTab = activeTab, nextPage = 0) {
@@ -622,6 +643,46 @@ function App() {
     setProjects(current=>current.filter(project=>project.id!==id));
     if (activeProjectId===id) { setActiveProjectId(""); setProjectName(""); setProjectNote(""); }
   }
+  function addBrowserTab(item) {
+    if (!item?.url || !/^https?:\/\//i.test(item.url)) return;
+    const tab={id:"tab-"+Date.now()+"-"+Math.random().toString(36).slice(2,6),title:String(item.title||item.url).slice(0,120),url:item.url,addedAt:new Date().toISOString()};
+    setBrowserTabs(current=>[tab,...current.filter(x=>x.url!==tab.url)].slice(0,20));
+    setBrowserHistory(current=>[{title:tab.title,url:tab.url,visitedAt:new Date().toISOString()},...current.filter(x=>x.url!==tab.url)].slice(0,100));
+    setPanel("browser");
+  }
+  function addBrowserUrl(event) {
+    event.preventDefault(); let url=browserUrl.trim(); if(!url)return;
+    if(!/^https?:\/\//i.test(url))url="https://"+url;
+    try { const parsed=new URL(url); if(!["http:","https:"].includes(parsed.protocol))throw new Error(); addBrowserTab({title:parsed.hostname,url:parsed.href});setBrowserUrl(""); }
+    catch { setSummaryError("올바른 웹 주소를 입력해 주세요."); }
+  }
+  function launchBrowserTab(tab) {
+    if(!tab?.url)return;
+    setBrowserHistory(current=>[{title:tab.title,url:tab.url,visitedAt:new Date().toISOString()},...current.filter(x=>x.url!==tab.url)].slice(0,100));
+    window.open(tab.url,"_blank","noopener,noreferrer");
+  }
+  async function runAgent(event) {
+    event.preventDefault(); const goal=agentGoal.trim(); if(!goal||agentLoading)return;
+    setAgentLoading(true);setAgentReport("");setAgentSources([]);
+    try {
+      const seed=uniqueResults(results).slice(0,8), gathered=[...seed];
+      const terms=[...new Set([goal,...relatedTerms.slice(0,3).map(term=>goal+" "+term)])].slice(0,4);
+      for(const term of terms.slice(seed.length?1:0)){const response=await fetch("/api/search?q="+encodeURIComponent(term)+"&safe="+(safeSearch?"on":"off"));if(!response.ok)continue;const data=await response.json().catch(()=>({}));gathered.push(...(data.results||[]));}
+      const unique=uniqueResults(gathered).filter(x=>x.url&&/^https?:\/\//i.test(x.url)).slice(0,8);
+      if(!unique.length)throw new Error("조사할 검색 자료를 찾지 못했습니다. 먼저 검색을 실행하거나 다른 목표를 입력해 주세요.");
+      const response=await fetch("/api/summary",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:"agent",query:goal,sources:unique.map(x=>({title:x.title,description:x.description,url:x.url,source:x.source||x.kind||"웹"}))})});
+      const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"AI 에이전트 보고서를 만들지 못했습니다.");
+      setAgentReport(data.answer||"보고서가 비어 있습니다.");setAgentSources(data.sources||[]);
+    } catch(err){setAgentReport("오류: "+(err.message||"조사를 완료하지 못했습니다."));}
+    finally{setAgentLoading(false);}
+  }
+  function exportAgentReport() {
+    if(!agentReport)return;
+    const content=["# namulS AI 에이전트 조사 보고서","","목표: "+agentGoal,"생성: "+new Date().toLocaleString("ko-KR"),"",agentReport,"","## 참고 자료",...agentSources.map(x=>"- ["+x.title+"]("+x.url+")")].join("\n");
+    const url=URL.createObjectURL(new Blob(["\uFEFF"+content],{type:"text/markdown;charset=utf-8"}));
+    const link=document.createElement("a");link.href=url;link.download="namulS-agent-report.md";link.click();URL.revokeObjectURL(url);
+  }
+
   function resetHome() {
     setSearched(false);
     setResults([]);
@@ -640,6 +701,9 @@ function App() {
           <span>namul<span className="brand-s">S</span></span>
         </button>
         <div className="top-actions">
+          <button className="icon-button desktop-action" onClick={() => setPanel(panel === "graph" ? "" : "graph")} aria-label="지식 그래프" title="AI 지식 그래프"><Network size={18}/></button>
+          <button className="icon-button desktop-action" onClick={() => setPanel(panel === "browser" ? "" : "browser")} aria-label="나만의 브라우저" title="나만의 브라우저"><Compass size={18}/></button>
+          <button className="icon-button desktop-action" onClick={() => setPanel(panel === "agent" ? "" : "agent")} aria-label="AI 에이전트" title="AI 에이전트"><Bot size={18}/></button>
           <button className="icon-button desktop-action" onClick={() => setPanel(panel === "projects" ? "" : "projects")} aria-label="리서치 워크스페이스" title="리서치 워크스페이스"><Layers size={18}/></button>
           <button className="icon-button desktop-action" onClick={() => setPanel(panel === "saved" ? "" : "saved")} aria-label="저장한 항목">
             <Bookmark size={18} />
@@ -755,7 +819,7 @@ function App() {
                   <a className="result-title" href={item.url} target={openNewTab ? "_blank" : "_self"} rel="noreferrer">{item.title}<ExternalLink size={14} /></a>
                   <p>{item.description}</p>
                   <span className="result-url">{item.url}</span>
-                  <div className="result-actions"><button className="preview-toggle" onClick={()=>setPreviewId(previewId===item.id?"":item.id)}><Eye size={13}/>{previewId===item.id?"미리보기 닫기":"내용 미리보기"}</button>
+                  <div className="result-actions"><button className="preview-toggle" onClick={()=>addBrowserTab(item)}><Compass size={13}/> 브라우저에 담기</button><button className="preview-toggle" onClick={()=>setPreviewId(previewId===item.id?"":item.id)}><Eye size={13}/>{previewId===item.id?"미리보기 닫기":"내용 미리보기"}</button>
                   <button className="preview-toggle" onClick={()=>copyResultLink(item)}>{copiedId===String(item.id)?<Check size={13}/>:<Copy size={13} />}{copiedId===String(item.id)?"복사됨":"링크 복사"}</button>
                   <label className="source-select-label"><input type="checkbox" aria-label="출처 비교 대상으로 선택" checked={selectedSourceIds.includes(String(item.url || item.id))} onChange={e=>setSelectedSourceIds(current=>e.target.checked?(current.includes(String(item.url || item.id))?current:(current.length>=8?current:[...current,String(item.url || item.id)])):current.filter(id=>id!==String(item.url || item.id)))}/> 비교 선택</label><button className="preview-toggle source-analysis-button" onClick={()=>analyzeSource(item)} disabled={credibilityLoading===String(item.url||item.id)}><Sparkles size={13}/>{credibilityLoading===String(item.url||item.id)?"분석 중…":credibilityByUrl[String(item.url||item.id)]?"다시 분석":"출처 분석"}</button></div>
                   {credibilityByUrl[String(item.url||item.id)] && <div className="source-analysis-panel"><strong><Sparkles size={13}/> AI 출처 점검</strong><MarkdownAnswer content={credibilityByUrl[String(item.url||item.id)]}/><p className="source-analysis-disclaimer">검색 결과의 제목·설명·도메인만을 바탕으로 한 참고 분석입니다. 실제 운영 주체와 원문, 최신 정보는 직접 확인하세요.</p></div>}
@@ -827,6 +891,35 @@ function App() {
           <p className="project-storage-note">프로젝트는 현재 브라우저의 이 기기에 저장됩니다. 브라우저 데이터 삭제 또는 다른 기기에서는 보이지 않을 수 있습니다.</p>
         </aside>
       </div>}
+      {panel === "graph" && <div className="panel-backdrop" onClick={()=>setPanel("")}>
+        <aside className="side-panel graph-panel" onClick={event=>event.stopPropagation()}>
+          <div className="panel-head"><div><span className="panel-kicker">KNOWLEDGE MAP</span><h2>AI 지식 그래프</h2></div><button className="icon-button" onClick={()=>setPanel("")}><X size={18}/></button></div>
+          <p className="graph-description">현재 검색 결과의 제목과 설명에서 함께 등장하는 핵심 단어를 연결했습니다. 노드를 누르면 해당 키워드로 다시 검색합니다.</p>
+          {graphData.nodes.length ? <div className="knowledge-graph"><svg viewBox="0 0 460 380" role="img" aria-label="검색 결과 핵심 키워드 관계 그래프">
+            {graphData.edges.map((edge,index)=>{const a=graphData.nodes.find(n=>n.id===edge.from),b=graphData.nodes.find(n=>n.id===edge.to);return a&&b?<line key={index} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="currentColor" strokeOpacity={Math.min(.5,.12+edge.weight*.08)} strokeWidth={1+edge.weight*.35}/>:null})}
+            {graphData.nodes.map(node=><g key={node.id} className="graph-node" onClick={()=>{setPanel("");search(query+" "+node.id,"web");}} role="button" tabIndex="0"><circle cx={node.x} cy={node.y} r={Math.min(27,15+node.count*2)}/><text x={node.x} y={node.y+4}>{node.id.length>9?node.id.slice(0,8)+"…":node.id}</text></g>)}
+          </svg></div> : <div className="panel-empty"><Network size={25}/><p>그래프를 만들 검색 결과가 없습니다.</p><span>먼저 검색을 실행해 자료를 모아 주세요.</span></div>}
+          <div className="graph-legend"><span>● 핵심 키워드</span><span>선이 진할수록 여러 자료에서 함께 등장합니다.</span></div>
+        </aside></div>}
+      {panel === "browser" && <div className="panel-backdrop" onClick={()=>setPanel("")}>
+        <aside className="side-panel browser-panel" onClick={event=>event.stopPropagation()}>
+          <div className="panel-head"><div><span className="panel-kicker">PERSONAL WEB SPACE</span><h2>나만의 브라우저</h2></div><button className="icon-button" onClick={()=>setPanel("")}><X size={18}/></button></div>
+          <form className="browser-address-form" onSubmit={addBrowserUrl}><Compass size={16}/><input value={browserUrl} onChange={e=>setBrowserUrl(e.target.value)} placeholder="웹 주소 입력 (예: wikipedia.org)"/><button type="submit"><Plus size={15}/> 추가</button></form>
+          <div className="browser-section-title"><strong>열어 둔 탭</strong><span>{browserTabs.length}/20</span></div>
+          {browserTabs.length ? <div className="browser-tab-list">{browserTabs.map(tab=><article className="browser-tab-item" key={tab.id}><button className="browser-tab-open" onClick={()=>launchBrowserTab(tab)}><span className="browser-favicon">{(tab.title||"W").slice(0,1).toUpperCase()}</span><span><strong>{tab.title}</strong><small>{tab.url}</small></span><ExternalLink size={14}/></button><button className="icon-button small" onClick={()=>setBrowserTabs(current=>current.filter(x=>x.id!==tab.id))} aria-label="탭 닫기"><X size={14}/></button></article>)}</div> : <div className="panel-empty"><Compass size={24}/><p>저장된 탭이 없습니다.</p><span>검색 결과의 '브라우저에 담기'를 눌러 탭을 모아 보세요.</span></div>}
+          <div className="browser-section-title browser-history-title"><strong><History size={14}/> 최근 방문</strong><button onClick={()=>setBrowserHistory([])}>기록 지우기</button></div>
+          <div className="browser-history-list">{browserHistory.slice(0,12).map((item,index)=><button key={item.url+index} onClick={()=>launchBrowserTab(item)}><span>{item.title}</span><small>{(()=>{try{return new URL(item.url).hostname}catch{return item.url}})()}</small></button>)}</div>
+          <p className="project-storage-note">탭과 방문 기록은 이 브라우저에 저장됩니다. 외부 사이트는 보안 정책상 namulS 안에 직접 표시하지 않고 새 탭으로 엽니다.</p>
+        </aside></div>}
+      {panel === "agent" && <div className="panel-backdrop" onClick={()=>setPanel("")}>
+        <aside className="side-panel agent-panel" onClick={event=>event.stopPropagation()}>
+          <div className="panel-head"><div><span className="panel-kicker">AUTONOMOUS RESEARCH</span><h2>namulS AI 에이전트</h2></div><button className="icon-button" onClick={()=>setPanel("")}><X size={18}/></button></div>
+          <p className="agent-intro">조사 목표를 입력하면 관련 검색어를 확장하고, 자료를 모아 근거 중심 보고서를 작성합니다.</p>
+          <form className="agent-form" onSubmit={runAgent}><textarea value={agentGoal} onChange={e=>setAgentGoal(e.target.value)} placeholder="예: 생성형 AI가 교육에 미치는 영향과 장단점을 조사해 줘." rows={4} maxLength={300}/><button className="project-primary-button" type="submit" disabled={!agentGoal.trim()||agentLoading}><Bot size={15}/>{agentLoading?"자료 수집 및 분석 중…":"조사 시작"}</button></form>
+          {agentLoading && <div className="agent-progress"><span className="loader"/><p>검색 자료를 확장하고 AI가 분석하고 있어요. 잠시 기다려 주세요.</p></div>}
+          {agentReport && <section className="agent-report"><div className="browser-section-title"><strong>조사 보고서</strong><button onClick={exportAgentReport}>보고서 저장</button></div><MarkdownAnswer content={agentReport}/>{agentSources.length>0&&<div className="comparison-sources"><strong>참고 자료</strong>{agentSources.map(x=><a key={x.number} href={x.url} target="_blank" rel="noreferrer"><span>[{x.number}]</span>{x.title}<ExternalLink size={12}/></a>)}</div>}</section>}
+          <p className="project-storage-note">AI는 검색 결과 제목과 설명을 바탕으로 조사합니다. 원문 전체를 자동 열람하거나 사실을 독립 검증하는 기능은 아니므로 중요한 내용은 출처에서 확인하세요.</p>
+        </aside></div>}
       {panel === "saved" && <div className="panel-backdrop" onClick={() => setPanel("")}>
         <aside className="side-panel" onClick={event => event.stopPropagation()}>
           <div className="panel-head"><div><span className="panel-kicker">YOUR LIBRARY</span><h2>저장한 항목</h2></div><button className="icon-button" onClick={() => setPanel("")}><X size={18} /></button></div>
@@ -834,7 +927,7 @@ function App() {
         </aside>
       </div>}
 
-      {panel === "menu" && <div className="mobile-popover"><button onClick={() => setPanel("projects")}><Layers size={17} />리서치 프로젝트</button><button onClick={() => setPanel("saved")}><Bookmark size={17} />저장한 항목</button><button onClick={() => setPanel("settings")}><Settings size={17} />검색 설정</button><button onClick={() => setTheme(theme === "light" ? "dark" : "light")}>{theme === "light" ? <Moon size={17} /> : <Sun size={17} />}테마 변경</button></div>}
+      {panel === "menu" && <div className="mobile-popover"><button onClick={() => setPanel("graph")}><Network size={17}/>지식 그래프</button><button onClick={() => setPanel("browser")}><Compass size={17}/>나만의 브라우저</button><button onClick={() => setPanel("agent")}><Bot size={17}/>AI 에이전트</button><button onClick={() => setPanel("projects")}><Layers size={17} />리서치 프로젝트</button><button onClick={() => setPanel("saved")}><Bookmark size={17} />저장한 항목</button><button onClick={() => setPanel("settings")}><Settings size={17} />검색 설정</button><button onClick={() => setTheme(theme === "light" ? "dark" : "light")}>{theme === "light" ? <Moon size={17} /> : <Sun size={17} />}테마 변경</button></div>}
 
       <footer className="footer"><div className="footer-brand"><img src={brandMark} alt="" />namulS</div><span>Search beyond.</span><span className="footer-copy">© 2026 namulS. Made for discovery.</span></footer>
     </main>
