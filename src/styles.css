@@ -279,3 +279,10 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 .result-preview strong { color:var(--text); font-size:11px; }
 .result-preview p { margin:7px 0; }
 .result-preview a { display:inline-flex; align-items:center; gap:5px; color:var(--blue-dark); font-size:10px; text-decoration:none; }
+
+
+/* Result refinement and quick actions */
+.result-refine { display:flex; align-items:center; gap:9px; margin-bottom:12px; padding:10px 12px; border:1px solid var(--line); border-radius:11px; color:var(--muted); background:var(--glass-strong); }
+.result-refine input { flex:1; min-width:0; border:0; outline:0; color:var(--text); background:transparent; font:inherit; font-size:11px; }
+.result-refine button { border:0; color:var(--blue-dark); background:transparent; font-size:11px; cursor:pointer; }
+.result-actions { display:flex; flex-wrap:wrap; gap:7px; }
