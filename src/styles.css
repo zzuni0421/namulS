@@ -362,3 +362,20 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 /* Transparent search-result quality signals */
 .result-quality{display:flex;align-items:center;flex-wrap:wrap;gap:5px;margin:6px 0 8px;color:var(--muted);font-size:9px;line-height:1.5}.result-quality>span:first-child{margin-right:3px}.quality-signal{display:inline-flex;align-items:center;padding:2px 6px;border:1px solid var(--line);border-radius:999px;color:var(--muted);background:var(--glass);font-size:9px}.quality-signal[title*="정부"]{color:var(--blue-dark);border-color:rgba(99,135,232,.3);background:rgba(99,135,232,.07)}
 @media(max-width:600px){.result-quality{gap:4px}.result-quality>span:first-child{width:100%}}
+
+
+/* AI source comparison */
+.ai-analysis-buttons{display:flex;align-items:center;gap:7px;flex:0 0 auto}
+.ai-analysis-buttons .compare-sources-button{background:var(--glass-strong);color:var(--blue-dark);border:1px solid rgba(111,145,231,.35)}
+.ai-analysis-buttons button:disabled{opacity:.55;cursor:wait}
+.comparison-card{margin:0 0 18px;padding:17px 19px;border:1px solid rgba(111,145,231,.28);border-radius:17px;background:var(--glass-strong)}
+.comparison-heading{display:flex;align-items:center;justify-content:space-between;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.comparison-heading>span{display:flex;align-items:center;gap:8px;color:var(--blue-dark);font-size:12px;font-weight:800}
+.comparison-heading button{display:grid;place-items:center;width:28px;height:28px;border:1px solid var(--line);border-radius:50%;color:var(--muted);background:transparent;cursor:pointer}
+.comparison-text{padding:14px 0;color:var(--text);font-size:12px;line-height:1.8;overflow-wrap:anywhere}
+.comparison-sources{display:grid;gap:8px;padding-top:12px;border-top:1px solid var(--line)}
+.comparison-sources strong{color:var(--muted);font-size:10px}
+.comparison-sources a{display:flex;align-items:center;gap:7px;min-width:0;color:var(--text);font-size:10px;text-decoration:none}
+.comparison-sources a span{color:var(--blue-dark);font-weight:800}
+.comparison-sources a svg{flex:0 0 auto;margin-left:auto}
+@media(max-width:760px){.ai-analysis-buttons{width:100%}.ai-analysis-buttons button{flex:1;justify-content:center}.comparison-card{padding:14px}}
