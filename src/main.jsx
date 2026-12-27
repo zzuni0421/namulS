@@ -154,6 +154,11 @@ function App() {
   const [trending, setTrending] = useState([]);
   const [trendingLoading, setTrendingLoading] = useState(false);
   const [trendingError, setTrendingError] = useState("");
+  const [projects, setProjects] = useState(() => readStore("namuls-projects-v1", []));
+  const [activeProjectId, setActiveProjectId] = useState("");
+  const [projectName, setProjectName] = useState("");
+  const [projectNote, setProjectNote] = useState("");
+
 
   useEffect(() => {
     const onKeyDown = event => {
@@ -189,6 +194,9 @@ function App() {
   useEffect(() => {
     localStorage.setItem(STORE.saved, JSON.stringify(saved));
   }, [saved]);
+  useEffect(() => {
+    localStorage.setItem("namuls-projects-v1", JSON.stringify(projects.slice(0, 30)));
+  }, [projects]);
 
   const suggestions = useMemo(() => history.slice(0, 8), [history]);
   const quickSuggestions = useMemo(() => {
@@ -588,6 +596,32 @@ function App() {
 
   const isSaved = item => saved.some(entry => entry.id === item.id);
 
+  function saveResearchProject() {
+    if (!query.trim() || !results.length) return;
+    const now = new Date().toISOString();
+    const project = {
+      id: activeProjectId || ("project-" + Date.now() + "-" + Math.random().toString(36).slice(2,7)),
+      name: (projectName.trim() || query.trim()).slice(0,80),
+      query, activeTab, results: results.slice(0,60), aiSummary, comparison,
+      credibilityByUrl, note: projectNote.slice(0,5000),
+      createdAt: projects.find(item=>item.id===activeProjectId)?.createdAt || now, updatedAt: now
+    };
+    setProjects(current => [project,...current.filter(item=>item.id!==project.id)].slice(0,30));
+    setActiveProjectId(project.id); setProjectName(project.name); setPanel("projects");
+  }
+  function openResearchProject(project) {
+    setActiveProjectId(project.id); setProjectName(project.name || project.query || "");
+    setProjectNote(project.note || ""); setQuery(project.query || "");
+    setActiveTab(project.activeTab || "web"); setResults(project.results || []);
+    setAiSummary(project.aiSummary || null); setComparison(project.comparison || null);
+    setCredibilityByUrl(project.credibilityByUrl || {}); setSelectedSourceIds([]);
+    setSearched(true); setLoading(false); setError(""); setSummaryError(""); setPanel("");
+    window.scrollTo({top:0,behavior:"smooth"});
+  }
+  function deleteResearchProject(id) {
+    setProjects(current=>current.filter(project=>project.id!==id));
+    if (activeProjectId===id) { setActiveProjectId(""); setProjectName(""); setProjectNote(""); }
+  }
   function resetHome() {
     setSearched(false);
     setResults([]);
@@ -606,6 +640,7 @@ function App() {
           <span>namul<span className="brand-s">S</span></span>
         </button>
         <div className="top-actions">
+          <button className="icon-button desktop-action" onClick={() => setPanel(panel === "projects" ? "" : "projects")} aria-label="리서치 워크스페이스" title="리서치 워크스페이스"><Layers size={18}/></button>
           <button className="icon-button desktop-action" onClick={() => setPanel(panel === "saved" ? "" : "saved")} aria-label="저장한 항목">
             <Bookmark size={18} />
           </button>
@@ -688,7 +723,7 @@ function App() {
             <div className="ai-summary-action"><div><strong><Sparkles size={15}/> AI 검색 분석</strong><span>검색 결과를 요약하거나 출처별 공통점과 차이점을 비교합니다.</span></div><div className="ai-analysis-buttons"><button onClick={generateSummary} disabled={summaryLoading}>{summaryLoading?"분석 중...":aiSummary?"다시 요약":"AI 요약"} <ArrowRight size={14}/></button><button className="compare-sources-button" onClick={compareSources} disabled={comparisonLoading}>{comparisonLoading?"비교 중...":comparison?"다시 비교":"출처 비교"} <Layers size={14}/></button><button className="compare-sources-button selected-compare-button" onClick={compareSelectedSources} disabled={comparisonLoading || selectedSourceIds.length<2}>{comparisonLoading?"비교 중…":`선택 비교 (${selectedSourceIds.length})`} <Check size={14}/></button></div></div>
             <div className="domain-filter"><Globe size={14}/><input value={domainFilter} onChange={e=>setDomainFilter(e.target.value)} placeholder="사이트 필터 (예: namu.wiki, wikipedia.org)"/>{domainFilter&&<button onClick={()=>setDomainFilter("")}>초기화</button>}</div>
             <div className="result-refine"><Search size={14}/><input value={resultFilter} onChange={e=>setResultFilter(e.target.value)} placeholder="현재 결과 안에서 다시 찾기"/>{resultFilter&&<button onClick={()=>setResultFilter("")}>지우기</button>}</div>
-            <div className="tool-row"><button className="export-results-button" onClick={exportResults} disabled={!visibleResults.length}><ArrowUpRight size={13}/> CSV 내보내기</button><button className="export-results-button" onClick={exportResearchReport} disabled={!aiSummary?.answer && !comparison?.answer && !Object.keys(credibilityByUrl).length}><Sparkles size={13}/> AI 보고서 저장</button><label><Clock3 size={14}/> 기간 <select value={dateRange} onChange={e=>setDateRange(e.target.value)}><option value="all">전체 기간</option><option value="7">최근 7일</option><option value="30">최근 30일</option><option value="365">최근 1년</option></select></label><label><SlidersHorizontal size={14}/> 정렬 <select value={sortMode} onChange={e=>setSortMode(e.target.value)}><option value="relevance">관련도순</option><option value="latest">최신순</option></select></label><label className="toggle-tool"><input type="checkbox" checked={hideDuplicates} onChange={e=>setHideDuplicates(e.target.checked)}/> 중복 숨기기</label><label className="toggle-tool"><input type="checkbox" checked={compactView} onChange={e=>setCompactView(e.target.checked)}/> 간결하게</label></div>
+            <div className="tool-row"><button className="export-results-button project-save-button" onClick={saveResearchProject} disabled={!query.trim() || !results.length}><Bookmark size={13}/>{activeProjectId?"프로젝트 업데이트":"프로젝트에 저장"}</button><button className="export-results-button" onClick={exportResults} disabled={!visibleResults.length}><ArrowUpRight size={13}/> CSV 내보내기</button><button className="export-results-button" onClick={exportResearchReport} disabled={!aiSummary?.answer && !comparison?.answer && !Object.keys(credibilityByUrl).length}><Sparkles size={13}/> AI 보고서 저장</button><label><Clock3 size={14}/> 기간 <select value={dateRange} onChange={e=>setDateRange(e.target.value)}><option value="all">전체 기간</option><option value="7">최근 7일</option><option value="30">최근 30일</option><option value="365">최근 1년</option></select></label><label><SlidersHorizontal size={14}/> 정렬 <select value={sortMode} onChange={e=>setSortMode(e.target.value)}><option value="relevance">관련도순</option><option value="latest">최신순</option></select></label><label className="toggle-tool"><input type="checkbox" checked={hideDuplicates} onChange={e=>setHideDuplicates(e.target.checked)}/> 중복 숨기기</label><label className="toggle-tool"><input type="checkbox" checked={compactView} onChange={e=>setCompactView(e.target.checked)}/> 간결하게</label></div>
             {activeTab==="all" && <div className="source-filters">{[["all","전체"],["web","웹"],["news","뉴스"],["videos","동영상"],["wiki","백과사전"]].map(([id,label])=><button key={id} className={sourceFilter===id?"selected":""} onClick={()=>setSourceFilter(id)}>{label}</button>)}</div>}
             {correctedQuery && <div className="spelling-suggestion">혹시 <button onClick={()=>search(correctedQuery,activeTab)}>{correctedQuery}</button>을(를) 찾으셨나요?</div>}
             {relatedTerms.length>0 && <div className="related-searches"><span><Sparkles size={14}/> 연관 검색어</span>{relatedTerms.map(w=><button key={w} onClick={()=>search(query+" "+w,activeTab)}>{w}<ArrowUpRight size={12}/></button>)}</div>}
@@ -772,6 +807,24 @@ function App() {
           <div className="setting-row"><div><strong>새 탭에서 열기</strong><p>검색 결과 링크를 새 탭으로 엽니다.</p></div><input type="checkbox" checked={openNewTab} onChange={event => { setOpenNewTab(event.target.checked); localStorage.setItem("namuls-new-tab", String(event.target.checked)); }} /></div>
           <div className="setting-row"><div><strong>검색 기록</strong><p>이 기기에 최근 검색어를 저장합니다.</p></div><button className="text-action" onClick={() => setHistory([])}>기록 삭제</button></div>
           <div className="setting-row"><div><strong>저장한 항목</strong><p>북마크한 검색 결과를 관리합니다.</p></div><button className="text-action" onClick={() => setPanel("saved")}>열기</button></div>
+        </aside>
+      </div>}
+      {panel === "projects" && <div className="panel-backdrop" onClick={() => setPanel("")}>
+        <aside className="side-panel projects-panel" onClick={event => event.stopPropagation()}>
+          <div className="panel-head"><div><span className="panel-kicker">RESEARCH WORKSPACE</span><h2>리서치 프로젝트</h2></div><button className="icon-button" onClick={() => setPanel("")}><X size={18}/></button></div>
+          <div className="project-create-box">
+            <strong>{activeProjectId?"현재 프로젝트 편집":"현재 검색 저장"}</strong>
+            <input value={projectName} onChange={event=>setProjectName(event.target.value)} placeholder="프로젝트 이름 (예: 인공지능 시장 조사)" maxLength={80}/>
+            <textarea value={projectNote} onChange={event=>setProjectNote(event.target.value)} placeholder="조사 메모, 핵심 질문, 다음에 확인할 내용..." rows={4} maxLength={5000}/>
+            <button className="project-primary-button" onClick={saveResearchProject} disabled={!query.trim() || !results.length}><Bookmark size={14}/>{activeProjectId?"변경 사항 저장":"현재 검색을 프로젝트로 저장"}</button>
+            {activeProjectId && <button className="project-secondary-button" onClick={()=>{setActiveProjectId("");setProjectName("");setProjectNote("");}}>새 프로젝트로 저장하기</button>}
+          </div>
+          <div className="project-list-heading"><strong>내 프로젝트</strong><span>{projects.length}/30</span></div>
+          {projects.length ? <div className="research-project-list">{projects.map(project=><article className={"research-project-item"+(activeProjectId===project.id?" active":"")} key={project.id}>
+            <button className="research-project-open" onClick={()=>openResearchProject(project)}><strong>{project.name}</strong><span>검색어 · {project.query}</span><small>{(project.results||[]).length}개 자료 · {new Date(project.updatedAt||project.createdAt).toLocaleDateString("ko-KR")}</small></button>
+            <button className="icon-button small project-delete" onClick={()=>deleteResearchProject(project.id)} aria-label="프로젝트 삭제"><Trash2 size={15}/></button>
+          </article>)}</div> : <div className="panel-empty"><Layers size={25}/><p>아직 프로젝트가 없습니다.</p><span>검색 결과를 프로젝트로 저장해 조사 내용을 모아 보세요.</span></div>}
+          <p className="project-storage-note">프로젝트는 현재 브라우저의 이 기기에 저장됩니다. 브라우저 데이터 삭제 또는 다른 기기에서는 보이지 않을 수 있습니다.</p>
         </aside>
       </div>}
       {panel === "saved" && <div className="panel-backdrop" onClick={() => setPanel("")}>
