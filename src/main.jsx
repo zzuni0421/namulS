@@ -75,7 +75,8 @@ function App() {
     const desc=String(item.description||"").toLowerCase();
     const tokens=[...new Set(words(q))];
     if (!q) return 0;
-    let score=0;
+    const providerScore=Number(item.score)||0;
+    let score=providerScore*0.45;
     if (title===q) score+=55;
     else if (title.startsWith(q)) score+=45;
     else if (title.includes(q)) score+=36;
