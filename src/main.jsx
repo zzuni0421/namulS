@@ -834,7 +834,7 @@ function App() {
         </aside>
       </div>}
 
-      {panel === "menu" && <div className="mobile-popover"><button onClick={() => setPanel("saved")}><Bookmark size={17} />저장한 항목</button><button onClick={() => setPanel("settings")}><Settings size={17} />검색 설정</button><button onClick={() => setTheme(theme === "light" ? "dark" : "light")}>{theme === "light" ? <Moon size={17} /> : <Sun size={17} />}테마 변경</button></div>}
+      {panel === "menu" && <div className="mobile-popover"><button onClick={() => setPanel("projects")}><Layers size={17} />리서치 프로젝트</button><button onClick={() => setPanel("saved")}><Bookmark size={17} />저장한 항목</button><button onClick={() => setPanel("settings")}><Settings size={17} />검색 설정</button><button onClick={() => setTheme(theme === "light" ? "dark" : "light")}>{theme === "light" ? <Moon size={17} /> : <Sun size={17} />}테마 변경</button></div>}
 
       <footer className="footer"><div className="footer-brand"><img src={brandMark} alt="" />namulS</div><span>Search beyond.</span><span className="footer-copy">© 2026 namulS. Made for discovery.</span></footer>
     </main>
