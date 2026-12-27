@@ -130,15 +130,10 @@ function App() {
         data = json.results || [];
         setHasMore(Boolean(json.hasMore));
       } else if (nextTab === "videos") {
-        const videoUrl = "https://www.youtube.com/results?search_query=" + encodeURIComponent(term);
-        data = [{
-          id: videoUrl,
-          title: "\"" + term + "\" 동영상 검색 결과",
-          description: "YouTube에서 검색어와 관련된 동영상을 확인할 수 있습니다. 검색 결과는 YouTube에서 제공됩니다.",
-          url: videoUrl,
-          image: "",
-          source: "YouTube"
-        }];
+        const response = await fetch("/api/videos?q=" + encodeURIComponent(term));
+        const json = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(json.error || "동영상 검색 서버에 연결하지 못했습니다.");
+        data = json.videos || [];
       } else if (nextTab === "map") {
         const response = await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=20&accept-language=ko&q=" + encodeURIComponent(term));
         if (!response.ok) throw new Error("지도 검색 서버에 연결하지 못했습니다.");
@@ -303,7 +298,7 @@ function App() {
           {!loading && results.length > 0 && activeTab !== "images" && (
             <div className="result-list">
               {results.map(item => <article className="result-card" key={item.id}>
-                {item.image && <a className="result-thumb" href={item.url} target="_blank" rel="noreferrer"><img src={item.image} alt="" loading="lazy" /></a>}
+                {item.image && <a className="result-thumb" href={item.url} target={openNewTab ? "_blank" : "_self"} rel="noreferrer"><img src={item.image} alt="" loading="lazy" /></a>}
                 <div className="result-copy">
                   <div className="result-source">{item.source}</div>
                   <a className="result-title" href={item.url} target="_blank" rel="noreferrer">{item.title}<ExternalLink size={14} /></a>
