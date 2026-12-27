@@ -1,26 +1,41 @@
-function decodeHtml(value = "") {
-  return value
-    .replace(/&amp;/g, "&").replace(/&quot;/g, '"')
-    .replace(/&#x([0-9a-f]+);/gi, (_, code) => String.fromCodePoint(parseInt(code, 16)))
-    .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
-    .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#39;/g, "'");
+const PROVIDERS = [
+  "https://invidious.nerdvpn.de",
+  "https://yt.chocolatemoo53.com",
+  "https://invidious.tiekoetter.com"
+];
+
+function thumbnail(video) {
+  const thumbs = Array.isArray(video.videoThumbnails) ? video.videoThumbnails : [];
+  const preferred = thumbs.find(item => item.quality === "high") ||
+    thumbs.find(item => item.quality === "medium") || thumbs[0];
+  return preferred?.url || `https://i.ytimg.com/vi/${video.videoId}/hqdefault.jpg`;
 }
 
-function cleanText(value = "") {
-  return decodeHtml(value.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ")).trim();
+function normalize(video) {
+  if (!video || video.type !== "video" || !video.videoId) return null;
+  return {
+    id: video.videoId,
+    title: video.title || "제목 없음",
+    description: video.description || [video.author, video.viewCountText].filter(Boolean).join(" · ") || "YouTube 동영상",
+    url: `https://www.youtube.com/watch?v=${encodeURIComponent(video.videoId)}`,
+    image: thumbnail(video),
+    source: video.author ? `YouTube · ${video.author}` : "YouTube"
+  };
 }
 
-function videoId(value = "") {
-  try {
-    const url = new URL(value, "https://www.youtube.com");
-    if (url.hostname.endsWith("youtu.be")) return url.pathname.slice(1).split("/")[0];
-    if (url.hostname.includes("youtube.com")) {
-      if (url.pathname === "/watch") return url.searchParams.get("v") || "";
-      const parts = url.pathname.split("/").filter(Boolean);
-      if (["shorts", "embed", "live"].includes(parts[0])) return parts[1] || "";
-    }
-  } catch {}
-  return "";
+async function searchProvider(base, query) {
+  const endpoint = new URL("/api/v1/search", base);
+  endpoint.search = new URLSearchParams({ q: query, type: "video", sort_by: "relevance" });
+  const response = await fetch(endpoint, {
+    headers: { Accept: "application/json", "User-Agent": "namulS/1.0" },
+    signal: AbortSignal.timeout(6500)
+  });
+  if (!response.ok) throw new Error(`HTTP_${response.status}`);
+  const payload = await response.json();
+  if (!Array.isArray(payload)) throw new Error("INVALID_JSON");
+  const videos = payload.map(normalize).filter(Boolean);
+  if (!videos.length) throw new Error("NO_VIDEO_RESULTS");
+  return videos;
 }
 
 export async function onRequestGet({ request }) {
@@ -41,63 +56,29 @@ export async function onRequestGet({ request }) {
     if (cached) return cached;
   } catch {}
 
+  const attempts = PROVIDERS.map(async provider => ({
+    provider,
+    videos: await searchProvider(provider, query)
+  }));
+
   try {
-    const searchUrl = new URL("https://html.duckduckgo.com/html/");
-    searchUrl.search = new URLSearchParams({
-      q: "site:youtube.com/watch " + query,
-      kl: "kr-kr"
+    const winner = await Promise.any(attempts);
+    const result = Response.json({
+      videos: winner.videos.slice(0, 15),
+      provider: new URL(winner.provider).hostname
+    }, {
+      headers: { "Cache-Control": "public, max-age=0, s-maxage=300" }
     });
-
-    const response = await fetch(searchUrl, {
-      headers: {
-        "Accept": "text/html,application/xhtml+xml",
-        "User-Agent": "Mozilla/5.0 (compatible; namulS/1.0)"
-      },
-      redirect: "follow"
-    });
-
-    if (!response.ok) return fail("동영상 검색 제공자가 응답하지 않습니다.", "VIDEO_PROVIDER_ERROR", 502);
-    const html = await response.text();
-    if (!html || !html.includes("result")) return fail("동영상 검색 결과를 읽지 못했습니다.", "INVALID_VIDEO_RESPONSE", 502);
-
-    const blocks = html.match(/<div[^>]*class=["'][^"']*\bresult\b[^"']*["'][^>]*>[\s\S]*?(?=<div[^>]*class=["'][^"']*\bresult\b[^"']*["']|<\/body>)/gi) || [];
-    const videos = [];
-    for (const block of blocks) {
-      const match = block.match(/<a[^>]*class=["'][^"']*result__a[^"']*["'][^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/i)
-        || block.match(/<a[^>]*href=["']([^"']+)["'][^>]*class=["'][^"']*result__a[^"']*["'][^>]*>([\s\S]*?)<\/a>/i);
-      if (!match) continue;
-
-      let target = decodeHtml(match[1]);
-      try {
-        const parsed = new URL(target, "https://duckduckgo.com");
-        target = parsed.searchParams.get("uddg") || target;
-      } catch {}
-
-      const id = videoId(target);
-      if (!id || videos.some(item => item.id === id)) continue;
-
-      const title = cleanText(match[2]);
-      const snippet = block.match(/class=["'][^"']*result__snippet[^"']*["'][^>]*>([\s\S]*?)<\/(?:a|td|div)>/i);
-      if (!title) continue;
-
-      videos.push({
-        id,
-        title,
-        description: snippet ? cleanText(snippet[1]) : "YouTube 동영상",
-        url: "https://www.youtube.com/watch?v=" + id,
-        image: "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg",
-        source: "YouTube"
-      });
-    }
-
-    const result = Response.json({ videos: videos.slice(0, 15) }, {
-      headers: { "Cache-Control": "public, max-age=0, s-maxage=600" }
-    });
-    if (videos.length) {
-      try { await cache.put(key, result.clone()); } catch {}
-    }
+    try { await cache.put(key, result.clone()); } catch {}
     return result;
-  } catch {
-    return fail("동영상 검색에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.", "VIDEO_FETCH_FAILED", 502);
+  } catch (error) {
+    const reasons = error instanceof AggregateError
+      ? error.errors.map(item => String(item?.message || "UNKNOWN")).join(", ")
+      : String(error?.message || "UNKNOWN");
+    return fail(
+      "동영상 검색 서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.",
+      "ALL_VIDEO_PROVIDERS_FAILED",
+      503
+    );
   }
 }
