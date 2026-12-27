@@ -75,11 +75,11 @@ export async function onRequestGet({ request }) {
     }
 
     const xml = await upstream.text();
-    if (!xml || !/<rss[\\s>]/i.test(xml)) {
+    if (!xml || !/<rss[\s>]/i.test(xml)) {
       return jsonError("Google 뉴스에서 올바른 RSS 데이터를 받지 못했습니다.", 502, "INVALID_RSS");
     }
 
-    const articles = [...xml.matchAll(/<item(?:\\s[^>]*)?>([\\s\\S]*?)<\\/item>/gi)]
+    const articles = [...xml.matchAll(/<item(?:\s[^>]*)?>([\s\S]*?)<\/item>/gi)]
       .map(([_, item], index) => {
         const title = readTag(item, "title");
         const url = readTag(item, "link");
