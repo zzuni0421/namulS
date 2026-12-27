@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  ArrowDownLeft, ArrowRight, Bookmark, Clock3, Command, ExternalLink,
+  ArrowDownLeft, ArrowRight, Bookmark, Clock3, Command, ExternalLink, Eye, Globe,
   Globe2, Image as ImageIcon, MapPin, Menu, Moon, Newspaper, Search, Settings, Sun, Trash2, X, Youtube, Layers, SlidersHorizontal, Sparkles, ArrowUpRight
 } from "lucide-react";
 import brandMark from "./assets/namuls-mark.svg";
@@ -53,6 +53,8 @@ function App() {
   const [sourceFilter, setSourceFilter] = useState("all");
   const [compactView, setCompactView] = useState(false);
   const [hideDuplicates, setHideDuplicates] = useState(true);
+  const [domainFilter, setDomainFilter] = useState("");
+  const [previewId, setPreviewId] = useState("");
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -67,7 +69,17 @@ function App() {
     localStorage.setItem(STORE.saved, JSON.stringify(saved));
   }, [saved]);
 
-  const suggestions = useMemo(() => history.slice(0, 5), [history]);
+  const suggestions = useMemo(() => history.slice(0, 8), [history]);
+  const quickSuggestions = useMemo(() => {
+    const q=query.trim().toLowerCase();
+    if(!q) return [];
+    const pool=[...history,"나무위키","대한민국","인공지능","날씨","환율","우주 탐사","로블록스","유튜브","네이버"];
+    return [...new Set(pool)].filter(x=>x.toLowerCase().includes(q)&&x.toLowerCase()!==q).slice(0,6);
+  },[query,history]);
+  const correctedQuery = useMemo(() => {
+    const fixes={"나무위키이":"나무위키","나무위기":"나무위키","대하민국":"대한민국","인공지능ㅇ":"인공지능","로블록수":"로블록스","유투브":"유튜브"};
+    return fixes[query.trim()] || "";
+  },[query]);
   function words(value = "") { return (String(value).toLowerCase().match(/[가-힣]{2,}|[a-z0-9]{2,}/g)||[]).filter(w=>!["그리고","하지만","대한","관련","정보","검색","소개","에서","으로","하는","있다","위한","the","and","for"].includes(w)); }
   function scoreResult(item, term) {
     const q=String(term||"").toLowerCase().trim();
@@ -117,7 +129,7 @@ function App() {
   }
   function uniqueResults(items) { const seen=new Set(); return items.filter(x=>{const k=String(x.url||x.title||x.id).toLowerCase().replace(/^https?:\/\//,"").replace(/www\./,"").replace(/\/$/,"");if(seen.has(k))return false;seen.add(k);return true;}); }
   const relatedTerms=useMemo(()=>{const base=new Set(words(query)),counts=new Map();results.slice(0,24).forEach(x=>words(x.title+" "+(x.description||"").slice(0,100)).forEach(w=>{if(!base.has(w))counts.set(w,(counts.get(w)||0)+1)}));return [...counts].sort((a,b)=>b[1]-a[1]).slice(0,7).map(([w])=>w)},[results,query]);
-  const visibleResults=useMemo(()=>{let list=hideDuplicates?uniqueResults(results):[...results];if(activeTab==="all"&&sourceFilter!=="all")list=list.filter(x=>x.kind===sourceFilter);return sortMode==="latest"?list.sort((a,b)=>new Date(b.date||b.publishedAt||0).getTime()-new Date(a.date||a.publishedAt||0).getTime()):activeTab==="all"?list:list.sort((a,b)=>(b.score||0)-(a.score||0))},[results,activeTab,sourceFilter,sortMode,hideDuplicates]);
+  const visibleResults=useMemo(()=>{let list=hideDuplicates?uniqueResults(results):[...results];if(activeTab==="all"&&sourceFilter!=="all")list=list.filter(x=>x.kind===sourceFilter);if(domainFilter.trim())list=list.filter(x=>{try{return new URL(x.url).hostname.toLowerCase().includes(domainFilter.trim().toLowerCase().replace(/^@/,""))}catch{return false}});return sortMode==="latest"?list.sort((a,b)=>new Date(b.date||b.publishedAt||0).getTime()-new Date(a.date||a.publishedAt||0).getTime()):activeTab==="all"?list:list.sort((a,b)=>(b.score||0)-(a.score||0))},[results,activeTab,sourceFilter,sortMode,hideDuplicates,domainFilter]);
 
   async function search(nextQuery = query, nextTab = activeTab, nextPage = 0) {
     const term = nextQuery.trim();
@@ -322,6 +334,11 @@ function App() {
               ))}
             </div>
           )}
+          {focused && quickSuggestions.length > 0 && (
+            <div className="suggestion-popover">
+              {quickSuggestions.map(item=><button key={item} type="button" onMouseDown={e=>e.preventDefault()} onClick={()=>{setFocused(false);search(item,activeTab)}}><Search size={14}/><span>{item}</span><ArrowDownLeft size={14}/></button>)}
+            </div>
+          )}
           {!searched && (
             <div className="search-hints">
               <span>추천 검색</span>
@@ -348,8 +365,10 @@ function App() {
           </div>
 
           {!loading && results.length>0 && <div className="discovery-tools">
+            <div className="domain-filter"><Globe size={14}/><input value={domainFilter} onChange={e=>setDomainFilter(e.target.value)} placeholder="사이트 필터 (예: namu.wiki, wikipedia.org)"/>{domainFilter&&<button onClick={()=>setDomainFilter("")}>초기화</button>}</div>
             <div className="tool-row"><label><SlidersHorizontal size={14}/> 정렬 <select value={sortMode} onChange={e=>setSortMode(e.target.value)}><option value="relevance">관련도순</option><option value="latest">최신순</option></select></label><label className="toggle-tool"><input type="checkbox" checked={hideDuplicates} onChange={e=>setHideDuplicates(e.target.checked)}/> 중복 숨기기</label><label className="toggle-tool"><input type="checkbox" checked={compactView} onChange={e=>setCompactView(e.target.checked)}/> 간결하게</label></div>
             {activeTab==="all" && <div className="source-filters">{[["all","전체"],["web","웹"],["news","뉴스"],["videos","동영상"],["wiki","백과사전"]].map(([id,label])=><button key={id} className={sourceFilter===id?"selected":""} onClick={()=>setSourceFilter(id)}>{label}</button>)}</div>}
+            {correctedQuery && <div className="spelling-suggestion">혹시 <button onClick={()=>search(correctedQuery,activeTab)}>{correctedQuery}</button>을(를) 찾으셨나요?</div>}
             {relatedTerms.length>0 && <div className="related-searches"><span><Sparkles size={14}/> 연관 검색어</span>{relatedTerms.map(w=><button key={w} onClick={()=>search(query+" "+w,activeTab)}>{w}<ArrowUpRight size={12}/></button>)}</div>}
           </div>}
           {loading && <div className="loading-state"><span className="loader" /><p>더 나은 결과를 찾고 있어요.</p></div>}
@@ -375,6 +394,8 @@ function App() {
                   <a className="result-title" href={item.url} target={openNewTab ? "_blank" : "_self"} rel="noreferrer">{item.title}<ExternalLink size={14} /></a>
                   <p>{item.description}</p>
                   <span className="result-url">{item.url}</span>
+                  <button className="preview-toggle" onClick={()=>setPreviewId(previewId===item.id?"":item.id)}><Eye size={13}/>{previewId===item.id?"미리보기 닫기":"내용 미리보기"}</button>
+                  {previewId===item.id && <div className="result-preview"><strong>{item.title}</strong><p>{item.description || "제공된 요약이 없습니다. 원문 사이트에서 확인해 주세요."}</p><a href={item.url} target="_blank" rel="noreferrer">원문 열기 <ExternalLink size={12}/></a></div>}
                 </div>
                 <button className={isSaved(item) ? "save-button saved" : "save-button"} onClick={() => toggleSaved(item)} aria-label="즐겨찾기"><Bookmark size={17} fill={isSaved(item) ? "currentColor" : "none"} /></button>
               </article>)}
