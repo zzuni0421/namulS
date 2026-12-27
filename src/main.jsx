@@ -665,7 +665,9 @@ function App() {
     event.preventDefault(); const goal=agentGoal.trim(); if(!goal||agentLoading)return;
     setAgentLoading(true);setAgentReport("");setAgentSources([]);
     try {
-      const seed=uniqueResults(results).slice(0,8), gathered=[...seed];
+      const goalLower=goal.toLowerCase(), queryLower=query.trim().toLowerCase();
+      const seed=queryLower&&(goalLower.includes(queryLower)||queryLower.includes(goalLower))?uniqueResults(results).slice(0,5):[];
+      const gathered=[...seed];
       const terms=[...new Set([goal,...relatedTerms.slice(0,3).map(term=>goal+" "+term)])].slice(0,4);
       for(const term of terms.slice(seed.length?1:0)){const response=await fetch("/api/search?q="+encodeURIComponent(term)+"&safe="+(safeSearch?"on":"off"));if(!response.ok)continue;const data=await response.json().catch(()=>({}));gathered.push(...(data.results||[]));}
       const unique=uniqueResults(gathered).filter(x=>x.url&&/^https?:\/\//i.test(x.url)).slice(0,8);
